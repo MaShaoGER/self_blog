@@ -6,19 +6,32 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 const shell = process.platform === 'win32' ? 'C:/Program Files/Git/bin/sh.exe' : '/bin/sh';
 const posix = (s) => s.replaceAll('\\', '/');
+const digest = 'a'.repeat(64);
+const registryImage = `ghcr.io/mashaoger/self_blog@sha256:${digest}`;
 const quote = (s) => `'${posix(s).replaceAll("'", "'\\''")}'`;
 async function fixture(t) {
   const dir = await mkdtemp(path.join(tmpdir(), 'blog-deploy-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   for (const p of ['repo/deploy', 'tools', 'content/posts', 'content/uploads', 'state']) await mkdir(path.join(dir, p), { recursive: true });
-  for (const file of ['update.sh', 'backup.sh']) await copyFile(new URL(`../deploy/${file}`, import.meta.url), path.join(dir, 'repo/deploy', file));
+  for (const file of ['update.sh', 'backup.sh', 'compatibility.sh']) await copyFile(new URL(`../deploy/${file}`, import.meta.url), path.join(dir, 'repo/deploy', file));
   await writeFile(path.join(dir, 'content/posts/private.md'), '# private');
   await writeFile(path.join(dir, 'runtime.env'), 'SECRET=not-logged');
   await writeFile(path.join(dir, 'state/current-image'), 'self-blog:old\n');
   await writeFile(path.join(dir, 'config'), `BLOG_REPO_DIR=${quote(path.join(dir, 'repo'))}\nBLOG_ENV_FILE=${quote(path.join(dir, 'runtime.env'))}\nBLOG_HOST_DATA_DIR=${quote(path.join(dir, 'content'))}\nBLOG_STATE_DIR=${quote(path.join(dir, 'state'))}\nBLOG_DEPLOY_MODE=gateway\nBLOG_COMPOSE_PROJECT_NAME=self-blog-preview\n`);
-  const git = `#!/bin/sh\nprintf 'git %s\\n' "$*" >> "$TEST_ROOT/log"\ncase "$*" in\n *'status --porcelain'*) printf '%s' "\${TEST_DIRTY:-}";;\n *'rev-parse --verify HEAD'*) echo abcdef1234567890;;\n *'rev-parse --show-toplevel'*) pwd;;\nesac\n`;
-  const docker = `#!/bin/sh\nprintf 'docker %s image=%s\\n' "$*" "\${BLOG_IMAGE:-}" >> "$TEST_ROOT/log"\ncase "$*" in\n *'up --wait'*) printf '%s\\n' "$BLOG_IMAGE" > "$TEST_ROOT/running"; if [ "\${TEST_FAIL_UP:-}" = 1 ] && [ "$BLOG_IMAGE" != self-blog:old ]; then exit 1; fi;;\n *'exec -T blog node scripts/healthcheck.mjs'*) if [ "\${TEST_FAIL_HEALTH:-}" = 1 ] && [ "$BLOG_IMAGE" != self-blog:old ]; then exit 1; fi;;\nesac\n`;
-  for (const [name, body] of [['git', git], ['docker', docker]]) { await writeFile(path.join(dir, 'tools', name), body); await chmod(path.join(dir, 'tools', name), 0o755); }
+  const git = `#!/bin/sh\nprintf 'git %s\\n' "$*" >> "$TEST_ROOT/log"\ncase "$*" in\n *'status --porcelain'*) printf '%s' "\${TEST_DIRTY:-}";;\n *'rev-parse --verify HEAD'*) echo abcdef1234567890;;\n *'rev-parse --show-toplevel'*) pwd;;
+ *'hash-object --stdin'*) cat >/dev/null; echo deploy-config;;\nesac\n`;
+  const docker = `#!/bin/sh\nprintf 'docker %s image=%s\\n' "$*" "\${BLOG_IMAGE:-}" >> "$TEST_ROOT/log"\ncase "$*" in\n *'imagetools inspect'*) printf 'sha256:%s\n' "${digest}";;
+ *'image inspect'*'--format'*) echo "\${TEST_IMAGE_CONFIG:-deploy-config}";;
+ *'up --wait'*) printf '%s\\n' "$BLOG_IMAGE" > "$TEST_ROOT/running"; if [ "\${TEST_FAIL_UP:-}" = 1 ] && [ "$BLOG_IMAGE" != self-blog:old ]; then exit 1; fi;;\n *'exec -T blog node scripts/healthcheck.mjs'*) if [ "\${TEST_FAIL_HEALTH:-}" = 1 ] && [ "$BLOG_IMAGE" != self-blog:old ]; then exit 1; fi;;\nesac\n`;
+  const curl = `#!/bin/sh
+printf 'curl %s image=%s\n' "$*" "$BLOG_IMAGE" >> "$TEST_ROOT/log"
+if [ "$BLOG_IMAGE" != self-blog:old ] && [ "$TEST_FAIL_ENTRY" = 1 ]; then
+  printf '<html>not the blog</html>\n200'
+else
+  printf '{"status":"healthy"}\n200'
+fi
+`;
+  for (const [name, body] of [['git', git], ['docker', docker], ['curl', curl]]) { await writeFile(path.join(dir, 'tools', name), body); await chmod(path.join(dir, 'tools', name), 0o755); }
   return dir;
 }
 function run(dir, args = [], env = {}) {
@@ -87,4 +100,77 @@ test('rebuilding the same commit never overwrites the image needed for rollback'
   assert.notEqual(current, 'self-blog:abcdef1234567890');
   assert.match(current, /^self-blog:abcdef1234567890-/);
   assert.equal((await readFile(path.join(dir, 'state/previous-image'), 'utf8')).trim(), 'self-blog:abcdef1234567890');
+});
+
+test('auto deploy pulls the tested digest once without changing the checkout', async (t) => {
+  const dir = await fixture(t);
+  const result = run(dir, ['--auto']);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.equal((await readFile(path.join(dir, 'state/current-image'), 'utf8')).trim(), registryImage);
+  assert.equal((await readFile(path.join(dir, 'state/previous-image'), 'utf8')).trim(), 'self-blog:old');
+  assert.equal(run(dir, ['--auto']).status, 0);
+  const log = await readFile(path.join(dir, 'log'), 'utf8');
+  assert.equal(log.split('docker pull ').length, 2);
+  assert.equal(log.split('up --wait ').length, 2);
+  assert.doesNotMatch(log, /git fetch|git merge|docker build --/);
+});
+
+test('automatic failure restores the running version and skips that digest on the next check', async (t) => {
+  const dir = await fixture(t);
+  const result = run(dir, ['--auto'], { TEST_FAIL_HEALTH: '1' });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /已恢复此前镜像/);
+  assert.equal((await readFile(path.join(dir, 'running'), 'utf8')).trim(), 'self-blog:old');
+  assert.equal((await readFile(path.join(dir, 'state/blocked-images', digest), 'utf8')).trim(), 'unhealthy');
+  assert.equal(run(dir, ['--auto']).status, 0);
+  const log = await readFile(path.join(dir, 'log'), 'utf8');
+  assert.equal(log.split('docker pull ').length, 2);
+});
+
+test('auto deploy leaves the current service running when host configuration changed', async (t) => {
+  const dir = await fixture(t);
+  const result = run(dir, ['--auto'], { TEST_IMAGE_CONFIG: 'different-config' });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /宿主机部署文件不匹配/);
+  assert.equal((await readFile(path.join(dir, 'state/blocked-images', digest), 'utf8')).trim(), 'host-config');
+  assert.doesNotMatch(await readFile(path.join(dir, 'log'), 'utf8'), /up --wait/);
+  assert.equal(run(dir, ['--image', registryImage]).status, 0);
+});
+
+test('manual rollback suppresses redeployment of the same channel digest', async (t) => {
+  const dir = await fixture(t);
+  assert.equal(run(dir, ['--auto']).status, 0);
+  assert.equal(run(dir, ['--rollback']).status, 0);
+  assert.equal(run(dir, ['--auto']).status, 0);
+  assert.equal((await readFile(path.join(dir, 'running'), 'utf8')).trim(), 'self-blog:old');
+  assert.equal((await readFile(path.join(dir, 'state/blocked-images', digest), 'utf8')).trim(), 'manual-rollback');
+});
+
+test('automatic check restores a switch interrupted before the health checks completed', async (t) => {
+  const dir = await fixture(t);
+  await writeFile(path.join(dir, 'state/pending-image'), `${registryImage}\n`);
+  const result = run(dir, ['--auto']);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.equal((await readFile(path.join(dir, 'running'), 'utf8')).trim(), 'self-blog:old');
+  assert.equal((await readFile(path.join(dir, 'state/blocked-images', digest), 'utf8')).trim(), 'interrupted');
+  assert.doesNotMatch(await readFile(path.join(dir, 'log'), 'utf8'), /docker pull/);
+});
+
+test('a gateway response without the blog health marker rolls back despite HTTP 200', async (t) => {
+  const dir = await fixture(t);
+  const result = run(dir, ['--auto'], { BLOG_DEPLOY_HEALTH_URL: 'https://blog.example.test/healthz', TEST_FAIL_ENTRY: '1' });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /已恢复此前镜像/);
+  assert.equal((await readFile(path.join(dir, 'running'), 'utf8')).trim(), 'self-blog:old');
+  assert.match(await readFile(path.join(dir, 'log'), 'utf8'), /curl .*image=self-blog:old/);
+});
+
+test('manual image deployment rejects another registry or a mutable tag', async (t) => {
+  const dir = await fixture(t);
+  for (const image of ['ghcr.io/mashaoger/self_blog:main', `ghcr.io/another-owner/self_blog@sha256:${digest}`]) {
+    const result = run(dir, ['--image', image]);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /完整 SHA-256 摘要/);
+  }
+  assert.doesNotMatch(await readFile(path.join(dir, 'log'), 'utf8'), /docker/);
 });

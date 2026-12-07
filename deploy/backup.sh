@@ -38,7 +38,11 @@ partial="$BACKUP_DIR/data-$stamp.tar.gz.partial"
 archive="$BACKUP_DIR/data-$stamp.tar.gz"
 
 # 先写 .partial，校验可读后再改名，坏包不会占用「最近 N 份」的名额。
-if ! tar --exclude='sessions.json' --exclude='*.tmp' --transform='s,^\.,data,' -czf "$partial" -C "$BACKUP_DATA_DIR" .; then
+case "$(tar --version 2>/dev/null)" in
+  *bsdtar*) set -- -s ',^\.,data,' ;;
+  *) set -- --transform='s,^\.,data,' ;;
+esac
+if ! tar --exclude='sessions.json' --exclude='*.tmp' "$@" -czf "$partial" -C "$BACKUP_DATA_DIR" .; then
   rm -f "$partial"
   echo "打包失败，已删除 $partial" >&2
   exit 1
