@@ -36,7 +36,7 @@ pnpm typecheck   # 类型检查
 
 见 [DEPLOY.md](./DEPLOY.md)。已有 Openresty/Nginx 时只运行一个博客应用容器；也可选择独立 Caddy HTTPS 或 [SSH 隧道预览](./docs/vps-preview.md)。应用配置集中在 `compose.app.yml`。
 
-配置一次后，代码更新手动运行 `self-blog-update`，回退运行 `self-blog-update --rollback`。脚本负责备份、拉取、构建和健康检查；没有后台自动部署或 GitHub Actions。后台保存文章、项目和文案直接生效。
+推送代码到 `main` 后，GitHub Actions 构建并检查 Docker 镜像，通过后发布到 GHCR。启用自动更新的 VPS 每两分钟检查新镜像，切换前备份，探活失败时回退。需要手动回退时运行 `self-blog-update --rollback`。后台保存文章、项目和文案直接生效。
 
 ## 技术栈
 
@@ -103,7 +103,7 @@ examples/data/       # 仓库里的演示内容
 deploy/
 ├── Caddyfile        # 反向代理 + 自动 HTTPS
 ├── backup.sh        # 备份运行数据并保留最近 14 份
-├── update.sh        # 手动更新与回退
+├── update.sh        # 镜像更新、源码构建与回退
 └── self-blog-update # 安装到服务器的一次性入口
 
 compose.app.yml     # 统一应用配置，三个入口文件复用
