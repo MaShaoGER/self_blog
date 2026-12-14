@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cp, lstat, mkdir, mkdtemp, readFile, readlink, rm, symlink } from 'node:fs/promises';
+import { cp, lstat, mkdir, mkdtemp, readFile, readlink, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -56,7 +56,7 @@ async function waitForServer(url, child) {
 }
 
 // Removing native-library tracing must fail here, even with a working project node_modules.
-test('isolated standalone serves uploads, protects admin, and detects storage health failures', { timeout: 120_000 }, async (t) => {
+test('isolated standalone serves media with access controls and detects storage health failures', { timeout: 120_000 }, async (t) => {
   const temporary = await mkdtemp(path.join(tmpdir(), 'blog-standalone-'));
   const app = path.join(temporary, 'app');
   const data = path.join(temporary, 'data');
@@ -74,7 +74,21 @@ test('isolated standalone serves uploads, protects admin, and detects storage he
   await mkdir(path.join(app, 'scripts'), { recursive: true });
   await cp(path.join(project, 'scripts/healthcheck.mjs'), path.join(app, 'scripts/healthcheck.mjs'));
   await mkdir(path.join(data, 'posts'), { recursive: true });
-  await mkdir(path.join(data, 'uploads'), { recursive: true });
+  await mkdir(path.join(data, 'uploads', 'videos'), { recursive: true });
+  const videoFile = '11111111-1111-4111-8111-111111111111.mp4';
+  const videoPath = `/uploads/videos/${videoFile}`;
+  const videoBytes = Buffer.from('sample video bytes');
+  await writeFile(path.join(data, 'uploads', 'videos', videoFile), videoBytes);
+  const date = new Date().toISOString();
+  const videoRecord = {
+    id: '22222222-2222-4222-8222-222222222222',
+    name: 'Test video', description: '', kind: 'video', parentId: null, listed: false,
+    source: { type: 'direct', url: videoPath, format: 'mp4' },
+    createdAt: date, updatedAt: date,
+  };
+  const setVideoVisibility = (visibility) =>
+    writeFile(path.join(data, 'resources.json'), JSON.stringify([{ ...videoRecord, visibility }]));
+  await setVideoVisibility('public');
 
   const env = { ...process.env, NODE_ENV: 'production', NODE_PATH: '', BLOG_DATA_DIR: data,
     BLOG_ADMIN_PASSWORD: 'standalone-test-only-password',
@@ -100,6 +114,18 @@ test('isolated standalone serves uploads, protects admin, and detects storage he
   assert.equal(upload.status, 200);
   assert.equal(upload.headers.get('content-type'), 'image/webp');
   assert.deepEqual(Buffer.from(await upload.arrayBuffer()), await readFile(sample));
+
+  const videoUrl = `${origin}${videoPath}`;
+  const video = await fetch(videoUrl, { headers: { Range: 'bytes=0-5' } });
+  assert.equal(video.status, 206);
+  assert.equal(video.headers.get('content-range'), `bytes 0-5/${videoBytes.length}`);
+  assert.equal(video.headers.get('cache-control'), 'private, no-store');
+  assert.deepEqual(Buffer.from(await video.arrayBuffer()), videoBytes.subarray(0, 6));
+
+  await setVideoVisibility('private');
+  const privateVideo = await fetch(videoUrl, { method: 'HEAD' });
+  assert.equal(privateVideo.status, 404);
+  assert.equal(privateVideo.headers.get('cache-control'), 'private, no-store');
 
   const admin = await fetch(`${origin}/admin/media`, { redirect: 'manual' });
   assert.equal(admin.status, 307);

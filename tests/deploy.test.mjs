@@ -18,7 +18,15 @@ async function fixture(t) {
   await writeFile(path.join(dir, 'config'), `BLOG_REPO_DIR=${quote(path.join(dir, 'repo'))}\nBLOG_ENV_FILE=${quote(path.join(dir, 'runtime.env'))}\nBLOG_HOST_DATA_DIR=${quote(path.join(dir, 'content'))}\nBLOG_STATE_DIR=${quote(path.join(dir, 'state'))}\nBLOG_DEPLOY_MODE=gateway\nBLOG_COMPOSE_PROJECT_NAME=self-blog-preview\n`);
   const git = `#!/bin/sh\nprintf 'git %s\\n' "$*" >> "$TEST_ROOT/log"\ncase "$*" in\n *'status --porcelain'*) printf '%s' "\${TEST_DIRTY:-}";;\n *'rev-parse --verify HEAD'*) echo abcdef1234567890;;\n *'rev-parse --show-toplevel'*) pwd;;\nesac\n`;
   const docker = `#!/bin/sh\nprintf 'docker %s image=%s\\n' "$*" "\${BLOG_IMAGE:-}" >> "$TEST_ROOT/log"\ncase "$*" in\n *'up --wait'*) printf '%s\\n' "$BLOG_IMAGE" > "$TEST_ROOT/running"; if [ "\${TEST_FAIL_UP:-}" = 1 ] && [ "$BLOG_IMAGE" != self-blog:old ]; then exit 1; fi;;\n *'exec -T blog node scripts/healthcheck.mjs'*) if [ "\${TEST_FAIL_HEALTH:-}" = 1 ] && [ "$BLOG_IMAGE" != self-blog:old ]; then exit 1; fi;;\nesac\n`;
-  for (const [name, body] of [['git', git], ['docker', docker]]) { await writeFile(path.join(dir, 'tools', name), body); await chmod(path.join(dir, 'tools', name), 0o755); }
+  const curl = `#!/bin/sh
+printf 'curl image=%s\\n' "$BLOG_IMAGE" >> "$TEST_ROOT/log"
+if [ "$BLOG_IMAGE" != self-blog:old ] && [ "$TEST_FAIL_ENTRY" = 1 ]; then
+  printf '<html>gateway default page</html>\\n200'
+else
+  printf '{"status":"healthy"}\\n200'
+fi
+`;
+  for (const [name, body] of [['git', git], ['docker', docker], ['curl', curl]]) { await writeFile(path.join(dir, 'tools', name), body); await chmod(path.join(dir, 'tools', name), 0o755); }
   return dir;
 }
 function run(dir, args = [], env = {}) {
@@ -58,6 +66,24 @@ test('source bundle update skips remote access but still builds and checks healt
   assert.doesNotMatch(log, /git fetch|git merge/);
   assert.match(log, /docker build/);
   assert.match(log, /exec -T blog node scripts\/healthcheck.mjs/);
+});
+
+test('public HTTPS probe verifies the application response before recording success', async (t) => {
+  const dir = await fixture(t);
+  const r = run(dir, ['--no-pull'], { BLOG_DEPLOY_HEALTH_URL: 'https://blog.example.test/healthz' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(await readFile(path.join(dir, 'log'), 'utf8'), /curl image=self-blog:abcdef1234567890-/);
+});
+
+test('an unrelated gateway 200 rolls back and probes the restored image', async (t) => {
+  const dir = await fixture(t);
+  const r = run(dir, ['--no-pull'], { BLOG_DEPLOY_HEALTH_URL: 'https://blog.example.test/healthz', TEST_FAIL_ENTRY: '1' });
+  assert.notEqual(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stderr, /已恢复此前镜像/);
+  assert.equal((await readFile(path.join(dir, 'state/current-image'), 'utf8')).trim(), 'self-blog:old');
+  const log = await readFile(path.join(dir, 'log'), 'utf8');
+  assert.match(log, /curl image=self-blog:abcdef1234567890-/);
+  assert.match(log, /curl image=self-blog:old/);
 });
 
 test('existing deployment lock blocks any backup or service mutation', async (t) => {

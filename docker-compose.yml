@@ -25,8 +25,6 @@ services:
       DOMAIN: ${DOMAIN:?请在 .env 中设置 DOMAIN}
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
-      # 图片由 Caddy 直出；宿主机目录需先存在且属主 1001，否则 Docker 会以 root 创建。
-      - ${BLOG_HOST_DATA_DIR:-../self_blog-data}/uploads:/srv/uploads:ro
       - caddy_data:/data
       - caddy_config:/config
     logging: *default-logging

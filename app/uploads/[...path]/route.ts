@@ -16,7 +16,7 @@ const TYPES: Record<string, string> = {
 };
 
 function notFound(): Response {
-  return new Response("Not found", { status: 404 });
+  return new Response("Not found", { status: 404, headers: { "Cache-Control": "private, no-store" } });
 }
 
 /** Images keep their long-lived cache; uploaded videos follow catalogue permissions. */

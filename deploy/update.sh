@@ -25,6 +25,11 @@ case "$BLOG_DEPLOY_MODE" in
   https) mode_file=docker-compose.yml ;;
   *) fail 'BLOG_DEPLOY_MODE 必须为 gateway、preview 或 https。' ;;
 esac
+case "${BLOG_DEPLOY_HEALTH_URL:-}" in
+  '') ;;
+  https://*/healthz) command -v curl >/dev/null 2>&1 || fail '公网入口探活需要 curl。' ;;
+  *) fail 'BLOG_DEPLOY_HEALTH_URL 必须是 HTTPS 站点的 /healthz 地址。' ;;
+esac
 [ -f "$BLOG_ENV_FILE" ] || fail '运行环境文件不存在。'
 [ -d "$BLOG_HOST_DATA_DIR/posts" ] && [ -d "$BLOG_HOST_DATA_DIR/uploads" ] || fail '外部数据需要 posts 和 uploads 目录。'
 BLOG_HOST_DATA_DIR=$(cd "$BLOG_HOST_DATA_DIR" && pwd -P)
@@ -44,6 +49,20 @@ trap 'exit 143' TERM
 git rev-parse --verify HEAD >/dev/null
 [ -z "$(git status --porcelain)" ] || fail '仓库存在未提交修改，请先处理。'
 compose() { docker compose --project-name "$BLOG_COMPOSE_PROJECT_NAME" --env-file "$BLOG_ENV_FILE" -f "$mode_file" "$@"; }
+start_image() {
+  compose up --wait --wait-timeout 180 --no-build && compose exec -T blog node scripts/healthcheck.mjs
+}
+check_public_entry() {
+  [ -n "${BLOG_DEPLOY_HEALTH_URL:-}" ] || return 0
+  if result=$(curl -q --fail --silent --show-error --globoff --proto '=https' \
+    --connect-timeout 3 --max-time 6 --retry 2 --retry-connrefused --retry-max-time 10 \
+    --max-filesize 1024 --write-out '\n%{http_code}' --url "$BLOG_DEPLOY_HEALTH_URL") &&
+    [ "$result" = "$(printf '%s\n200' '{"status":"healthy"}')" ]; then
+    return 0
+  fi
+  echo '公网入口未返回预期的健康响应。' >&2
+  return 1
+}
 old_image=
 [ ! -f "$BLOG_STATE_DIR/current-image" ] || old_image=$(cat "$BLOG_STATE_DIR/current-image")
 if [ "$action" = --rollback ]; then
@@ -66,12 +85,16 @@ fi
 BLOG_IMAGE=$new_image
 export BLOG_IMAGE
 docker image inspect "$BLOG_IMAGE" >/dev/null
-if ! compose up --wait --wait-timeout 180 --no-build || ! compose exec -T blog node scripts/healthcheck.mjs; then
+if ! start_image || ! check_public_entry; then
   if [ -n "$old_image" ]; then
     BLOG_IMAGE=$old_image
     export BLOG_IMAGE
-    if compose up --wait --wait-timeout 180 --no-build && compose exec -T blog node scripts/healthcheck.mjs; then
-      echo '部署失败，已恢复此前镜像。' >&2
+    if start_image; then
+      if check_public_entry; then
+        echo '部署失败，已恢复此前镜像。' >&2
+      else
+        echo '部署失败，已恢复此前镜像，公网入口仍未通过探活。' >&2
+      fi
     else
       echo '部署失败，恢复也失败；请检查容器日志和外部备份。' >&2
     fi

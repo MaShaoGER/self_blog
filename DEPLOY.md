@@ -45,9 +45,11 @@ chmod 600 /etc/self_blog/*.env
 
 已有网关优先选 `gateway`，在网关将独立站点转发到 `http://127.0.0.1:33030`。参考 `deploy/openresty.conf.example`，保留完整 Host / X-Forwarded-Host，覆盖 X-Forwarded-For / X-Real-IP，传递 HTTPS 协议。应用端口只绑定本机，不能公开暴露。
 
-示例 TLS 证书路径需要按网关实际挂载填写。没有域名的预览可以使用 localhost 自签证书与 SSH 隧道；首次浏览器会提示证书未受信任。已有 80/443 服务时不要启动独立 `https` 模式抢占端口。
+网关示例默认监听本机预览端口。切到公网时使用独立的 HTTPS 虚拟主机，替换监听地址、域名和证书路径，并把 `SITE_URL` 设为公开地址。已有 80/443 服务时，继续复用该网关。没有域名时可以保留 localhost 自签证书与 SSH 隧道，首次浏览器会提示证书未受信任。
 
 `preview` 详见 [预览说明](./docs/vps-preview.md)。`https` 还需填写 DOMAIN，配置域名解析并放行 80/443。
+
+将整个 `/uploads/` 转发给应用，已有网关若配置了静态目录直出，需要一并移除。应用会为公开图片设置长期缓存，并按资源权限提供视频和 Range 响应。CDN 应遵循应用的缓存头，尤其是视频的 `private, no-store`。视频上传入口 `/api/videos` 需要允许 200 MiB 请求体并流式转发；其余路径沿用原来的请求限制。
 
 ## 手动更新
 
@@ -66,6 +68,8 @@ BLOG_DEPLOY_CONFIG=/etc/self_blog/deploy.env sh /opt/self_blog/deploy/update.sh
 ```
 
 每次执行会检查工作区、目录和锁，备份内容，`fetch` 后仅允许 fast-forward 更新，构建独立镜像，再等待应用健康检查。构建前失败保留原服务；启动或健康检查失败时尝试恢复已记录的上一镜像。更新不会覆盖私有环境文件或内容目录。没有自动触发器。
+
+公网 DNS 和证书就绪后，可在 `deploy.env` 设置 `BLOG_DEPLOY_HEALTH_URL=https://你的域名/healthz`。更新会从 VPS 通过该 HTTPS 地址验证证书、状态码和应用健康响应。探活失败走同一回退流程，回退后会再次检查公网入口。SSH 隧道预览可留空。
 
 镜像标记包含源码提交、时间和进程号，同一提交重复构建也会保留原镜像。初次接管已有服务时，先将实际正在运行且兼容的镜像写入 `state/current-image`，保留该镜像，再执行更新；不要凭空填写不存在的镜像。
 
