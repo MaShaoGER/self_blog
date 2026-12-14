@@ -1,6 +1,18 @@
 import { assertSession } from "@/lib/auth";
 import { assertSameOrigin } from "@/lib/request";
-import { MAX_UPLOAD_BYTES, UploadError, saveUpload } from "@/lib/uploads";
+import { MAX_UPLOAD_BYTES, UploadError, listUploads, saveUpload } from "@/lib/uploads";
+
+export async function GET() {
+  try {
+    await assertSession();
+  } catch (res) {
+    if (res instanceof Response) return res;
+    throw res;
+  }
+
+  const items = await listUploads();
+  return Response.json(items, { headers: { "Cache-Control": "no-store" } });
+}
 
 export async function POST(req: Request) {
   try {

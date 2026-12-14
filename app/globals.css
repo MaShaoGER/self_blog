@@ -1308,6 +1308,261 @@
   margin-block: 0.5em;
 }
 
+/* 提示块（GitHub Alerts / Tiptap Callout）：工业铭牌风 */
+.article .callout,
+.article blockquote.callout {
+  --callout-accent: var(--ink);
+  margin-block: 1.8em;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--callout-accent);
+  background-color: var(--surface);
+  color: var(--ink-soft);
+}
+
+.article .callout[data-callout="tip"] {
+  --callout-accent: var(--green);
+}
+
+.article .callout[data-callout="important"] {
+  --callout-accent: var(--accent);
+}
+
+.article .callout[data-callout="warning"] {
+  --callout-accent: var(--signal);
+}
+
+.article .callout-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.9rem;
+  border-bottom: 1px solid var(--line);
+  background-color: var(--surface-2);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  line-height: 1.2;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.article .callout-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.article .callout-tag::before {
+  content: "";
+  width: 0.4rem;
+  height: 0.4rem;
+  background-color: var(--callout-accent);
+}
+
+.article .callout-label {
+  color: var(--muted);
+}
+
+.article .callout > :not(.callout-head):not(.callout-body) {
+  margin-inline: 1rem;
+}
+
+.article .callout > :nth-child(2):not(.callout-body) {
+  margin-top: 0.8rem;
+}
+
+.article .callout > :last-child:not(.callout-body) {
+  margin-bottom: 0.8rem;
+}
+
+.article .callout-body {
+  padding: 0.75rem 1rem;
+}
+
+.article .callout-body > :first-child {
+  margin-top: 0;
+}
+
+.article .callout-body > :last-child {
+  margin-bottom: 0;
+}
+
+/* 任务清单：关闭普通无序列表的橙色短横线，使用方框复选框 */
+.article ul[data-type="taskList"],
+.article ul.contains-task-list {
+  list-style: none;
+  padding-left: 0;
+}
+
+.article ul[data-type="taskList"] > li::before,
+.article ul.contains-task-list > li::before {
+  display: none;
+}
+
+.article ul[data-type="taskList"] > li,
+.article ul.contains-task-list > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+.article ul[data-type="taskList"] > li > label {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin-top: 0.42em;
+  user-select: none;
+}
+
+.article ul[data-type="taskList"] > li > div {
+  min-width: 0;
+  flex: 1;
+}
+
+.article ul[data-type="taskList"] > li > div > p {
+  margin-block: 0;
+}
+
+.article ul[data-type="taskList"] input[type="checkbox"],
+.article ul.contains-task-list input[type="checkbox"] {
+  flex-shrink: 0;
+  width: 0.95rem;
+  height: 0.95rem;
+  margin-top: 0.38em;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.article ul[data-type="taskList"] > li > label input[type="checkbox"] {
+  margin-top: 0;
+}
+
+.article ul[data-type="taskList"] > li[data-checked="true"] > div {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--line-strong);
+}
+
+/* Tiptap 编辑器画布补充样式（.ProseMirror 与 .editor-canvas 挂在同一元素上） */
+.ProseMirror.editor-canvas {
+  min-height: 55vh;
+  padding-bottom: 6rem;
+  outline: none !important;
+}
+
+.ProseMirror.editor-canvas:focus,
+.ProseMirror.editor-canvas:focus-visible {
+  outline: none !important;
+}
+
+/* 段落之间紧凑自然，标题与结构块留白更明显以区分层级 */
+.ProseMirror.editor-canvas p {
+  margin-block: 0.55em;
+}
+
+.ProseMirror.editor-canvas > * + * {
+  margin-top: 0.7em;
+}
+
+.ProseMirror.editor-canvas > h1,
+.ProseMirror.editor-canvas > h2,
+.ProseMirror.editor-canvas > h3 {
+  margin-top: 1.85em;
+}
+
+.ProseMirror.editor-canvas > h1:first-child,
+.ProseMirror.editor-canvas > h2:first-child,
+.ProseMirror.editor-canvas > h3:first-child {
+  margin-top: 0;
+}
+
+.ProseMirror.editor-canvas > blockquote,
+.ProseMirror.editor-canvas > .callout,
+.ProseMirror.editor-canvas > .tableWrapper,
+.ProseMirror.editor-canvas > hr {
+  margin-block: 1.5em;
+}
+
+/* Notion 式当前空行占位提示 */
+.ProseMirror.editor-canvas p.is-empty::before,
+.ProseMirror.editor-canvas h1.is-empty::before,
+.ProseMirror.editor-canvas h2.is-empty::before,
+.ProseMirror.editor-canvas h3.is-empty::before,
+.ProseMirror.editor-canvas h4.is-empty::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--faint);
+  pointer-events: none;
+}
+
+.ProseMirror.editor-canvas td p.is-empty::before,
+.ProseMirror.editor-canvas th p.is-empty::before {
+  content: none;
+}
+
+/* 表格编辑网格：清晰框线、内边距与当前单元格弱高亮 */
+.ProseMirror.editor-canvas .tableWrapper {
+  overflow-x: auto;
+  margin-block: 1.5em;
+}
+
+.ProseMirror.editor-canvas table {
+  width: 100%;
+  margin-block: 0;
+  border-collapse: collapse;
+  table-layout: fixed;
+  border: 1px solid var(--line-strong);
+}
+
+.ProseMirror.editor-canvas th,
+.ProseMirror.editor-canvas td {
+  position: relative;
+  min-width: 5.5rem;
+  min-height: 2.35rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--line-strong);
+  vertical-align: top;
+  transition: background-color 0.12s ease;
+}
+
+.ProseMirror.editor-canvas th {
+  border-bottom: 1.5px solid var(--line-ink);
+  background-color: var(--surface-2);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+
+.ProseMirror.editor-canvas th p,
+.ProseMirror.editor-canvas td p {
+  margin-block: 0;
+}
+
+.ProseMirror.editor-canvas td:focus-within,
+.ProseMirror.editor-canvas th:focus-within {
+  background-color: color-mix(in oklab, var(--surface) 75%, var(--accent) 6%);
+}
+
+.ProseMirror.editor-canvas .selectedCell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background-color: color-mix(in oklab, var(--accent) 14%, transparent);
+  pointer-events: none;
+}
+
+.ProseMirror.editor-canvas .ProseMirror-selectednode {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .article code {
   padding: 0.12em 0.35em;
   background-color: var(--surface);

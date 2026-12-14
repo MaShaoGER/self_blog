@@ -1,5 +1,15 @@
 import type { UploadItem } from "@/lib/types";
 
+export async function fetchUploads(): Promise<UploadItem[]> {
+  const res = await fetch("/api/upload", { cache: "no-store" });
+  const data = (await res.json().catch(() => null)) as UploadItem[] | { error?: string } | null;
+  if (res.status === 401) throw new Error("登录已失效，请重新登录后查看图库");
+  if (!res.ok || !Array.isArray(data)) {
+    throw new Error((data && !Array.isArray(data) && data.error) || "读取图库失败");
+  }
+  return data;
+}
+
 export async function uploadImage(file: File): Promise<UploadItem> {
   const body = new FormData();
   body.append("file", file);
