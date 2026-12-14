@@ -69,13 +69,14 @@ export default async function RootNotFound() {
         <div className="wrap status-rule grid gap-y-8 border-b border-line-ink pt-12 pb-10 md:grid-cols-[16rem_minmax(0,1fr)] md:gap-x-12 lg:grid-cols-[20rem_minmax(0,1fr)] lg:pt-16">
           <div className="status-step flex flex-col gap-5">
             <div>
-              <p className="mono text-[0.6875rem] tracking-[0.14em] text-muted uppercase">
-                ERROR <span aria-hidden className="text-faint">/</span> 404
+              <p className="mono flex items-center gap-2 text-[0.6875rem] tracking-[0.14em] text-accent-ink uppercase">
+                <span aria-hidden className="led led-signal led-standby shrink-0 scale-90" />
+                ERR.404 <span aria-hidden className="text-faint">/</span> SIGNAL LOST
               </p>
               <p aria-hidden className="status-code display mt-3 text-[clamp(4rem,14vw,7rem)] text-faint leading-none">
                 404
               </p>
-              <p className="mono mt-2 text-[0.6875rem] tracking-[0.12em] text-muted uppercase">NO ROUTE</p>
+              <p className="mono mt-2 text-[0.6875rem] tracking-[0.12em] text-muted uppercase">SIGNAL LOST</p>
             </div>
             <Ruler className="text-line-strong" ticks={20} />
             <p className="mono text-[0.6875rem] tracking-[0.1em] text-faint uppercase">

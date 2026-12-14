@@ -43,7 +43,8 @@ pnpm data:init  # 创建源码外的空运行目录；--demo 只用于空目录�
 - 关键交互控件按 80/20 做写实（塑料 / LCD / 丝印），只出现在交互点；正文阅读区保持平面
 - 完整规范：`docs/design-references/design-reference.md`；交接与待办：`docs/design-references/HANDOFF.md`
 - 旧"暖纸 + 陶土橙"方向已废弃，仅归档于 `docs/design-references/README.md`
-- 响应式优先，移动端后台也要能发文；支持 `prefers-reduced-motion`
+- 响应式优先，移动端后台也要能发文；新动效不要求适配 prefers-reduced-motion（现有减弱规则保留）
+- 动效分三层（反馈 / 入场 / 常态），常态动效须反映真实数据、离屏暂停，正文区不放；新装置以深色主题为精调基准，浅色可用即可
 - 设计拿不准时先加载 `frontend-design` skill；UI 改动后用 `webapp-testing` 验证
 
 ## 约定

@@ -130,19 +130,23 @@ export default async function PostPage({ params }: Props) {
           {showToc && <TocMobile items={headings} className="mb-2 xl:hidden" />}
 
           {post.cover && (
-            <figure className="mt-6 mb-10 lg:mt-0">
+            <figure className="group relative mt-6 mb-10 lg:mt-0">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={post.cover}
                 alt=""
-                className="aspect-[4/3] w-full border border-line-ink object-cover"
+                className={
+                  post.desaturate
+                    ? "img-archive aspect-[4/3] w-full border border-line-ink object-cover"
+                    : "aspect-[4/3] w-full border border-line-ink object-cover"
+                }
                 fetchPriority="high"
               />
               <FigCaption no="01">封面 / {formatDateShort(post.date)}</FigCaption>
             </figure>
           )}
 
-          <Markdown source={post.content} />
+          <Markdown source={post.content} desaturate={post.desaturate} />
 
           <RevisionLog post={post} className="mt-16" />
 

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getLivePosts } from "@/lib/posts";
+import { CountUp } from "@/components/site/count-up";
 import { PostIndex } from "@/components/site/post-index";
 import { dateParts } from "@/components/site/num-text";
 
@@ -40,7 +41,7 @@ export default async function ArchivePage() {
           </div>
 
           <p className="mono shrink-0 text-[0.8125rem] tracking-[0.1em] text-ink uppercase tabular-nums">
-            {pad2(posts.length)} ENTRIES
+            <CountUp value={posts.length} format="pad2" /> ENTRIES
             <span aria-hidden className="mx-1.5 text-faint">
               /
             </span>
@@ -79,7 +80,7 @@ export default async function ArchivePage() {
       )}
 
       <section aria-labelledby="archive-index" className="wrap py-8 lg:py-10">
-        <div className="mb-6 flex items-end justify-between gap-6">
+        <div className="view-reveal mb-6 flex items-end justify-between gap-6">
           <h2 id="archive-index" className="mono text-[0.6875rem] tracking-[0.14em] text-muted uppercase">
             INDEX / 目录
           </h2>
@@ -90,7 +91,10 @@ export default async function ArchivePage() {
 
         {posts.length === 0 ? (
           <div className="border-t border-line-ink py-14">
-            <p className="display text-[1.5rem] text-ink">NO RECORDS</p>
+            <div className="flex items-center gap-2.5">
+              <span aria-hidden className="led led-amber led-standby shrink-0" />
+              <p className="display text-[1.5rem] text-ink">NO RECORDS</p>
+            </div>
             <p className="mt-2 max-w-[52ch] text-muted">还没有发布的文章。发布后会按年份自动归入这里。</p>
           </div>
         ) : (

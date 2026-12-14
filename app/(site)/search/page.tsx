@@ -107,7 +107,10 @@ export default async function SearchPage({ searchParams }: Props) {
         <div aria-live="polite">
           {!q ? (
             <div className="border-t border-line-ink pt-6">
-              <p className="display text-[1.5rem] text-ink">NO QUERY ENTERED</p>
+              <div className="flex items-center gap-2.5">
+                <span aria-hidden className="led led-amber led-standby shrink-0" />
+                <p className="display text-[1.5rem] text-ink">NO QUERY ENTERED</p>
+              </div>
               <p className="mono mt-2 text-[0.6875rem] tracking-[0.12em] text-faint uppercase">
                 TYPE A TERM TO BEGIN
               </p>
@@ -125,7 +128,10 @@ export default async function SearchPage({ searchParams }: Props) {
             </div>
           ) : results.length === 0 ? (
             <div className="border-t border-line-ink pt-6">
-              <p className="display text-[1.5rem] text-ink">NO RECORDS FOUND</p>
+              <div className="flex items-center gap-2.5">
+                <span aria-hidden className="led led-amber led-standby shrink-0" />
+                <p className="display text-[1.5rem] text-ink">NO RECORDS FOUND</p>
+              </div>
               <p className="mono mt-2 text-[0.6875rem] tracking-[0.12em] text-faint uppercase">
                 TRY ANOTHER QUERY
               </p>

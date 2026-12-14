@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cn } from "@/lib/cn";
+import { CountUp } from "@/components/site/count-up";
 import { readProjects } from "@/lib/projects";
 import type { Project } from "@/lib/types";
 
@@ -163,7 +164,7 @@ export default async function ProjectsPage() {
           </div>
 
           <p className="mono shrink-0 text-[0.8125rem] tracking-[0.1em] text-ink uppercase tabular-nums">
-            {pad2(projects.length)} ITEMS
+            <CountUp value={projects.length} format="pad2" /> ITEMS
             <span aria-hidden className="mx-1.5 text-faint">
               /
             </span>
@@ -176,7 +177,7 @@ export default async function ProjectsPage() {
       </header>
 
       <section aria-labelledby="project-index" className="wrap py-8 lg:py-10">
-        <div className="mb-6 flex items-end justify-between gap-6">
+        <div className="view-reveal mb-6 flex items-end justify-between gap-6">
           <h2 id="project-index" className="mono text-[0.6875rem] tracking-[0.14em] text-muted uppercase">
             INDEX / 项目表
           </h2>
@@ -187,7 +188,10 @@ export default async function ProjectsPage() {
 
         {projects.length === 0 ? (
           <div className="border-t border-line-ink py-14">
-            <p className="display text-[1.5rem] text-ink">NO RECORDS</p>
+            <div className="flex items-center gap-2.5">
+              <span aria-hidden className="led led-amber led-standby shrink-0" />
+              <p className="display text-[1.5rem] text-ink">NO RECORDS</p>
+            </div>
             <p className="mt-2 max-w-[52ch] text-muted">
               还没有记录项目。等第一件值得留档的事做完，会补在这里。
             </p>

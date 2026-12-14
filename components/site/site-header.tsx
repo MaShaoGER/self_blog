@@ -3,6 +3,9 @@ import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { NavLinks } from "./nav-links";
 import { HeaderScroll } from "./header-scroll";
 import { HeaderMetrics } from "./header-metrics";
+import { InteractionSound } from "./interaction-sound";
+import { SiteClock } from "./site-clock";
+import { CommandTrigger } from "./site-tools";
 import { formatDateShort } from "@/lib/format";
 import type { SiteNavigation } from "@/shared/site-chrome";
 
@@ -33,13 +36,10 @@ export function SiteHeader({ title, tagline, navigation, brandPrefix }: { title:
 
           <span aria-hidden className="hidden h-5 w-px shrink-0 bg-line-strong lg:block" />
 
-          <time
-            dateTime={today.replaceAll(".", "-")}
-            className="mono hidden shrink-0 text-[0.6875rem] tracking-[0.08em] text-muted tabular-nums lg:block"
-          >
-            {today}
-          </time>
+          <SiteClock initialDate={today} />
 
+          <CommandTrigger />
+          <InteractionSound />
           <ThemeToggle className="hidden shrink-0 sm:inline-flex" />
         </div>
 

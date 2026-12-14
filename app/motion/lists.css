@@ -123,7 +123,8 @@
 }
 
 /* ------------------------------------------------------------
-   行悬停：左缘 2px 橙线自上而下画出，编号移向墨色
+   行悬停：桌面细指针左缘 2px 橙线自上而下画出，编号移向墨色；
+   触屏替代：:active 立即亮出橙线与按下底色。
    .row-mark 挂在行容器（li）上，.row-no 挂在编号上
    ------------------------------------------------------------ */
 .row-mark {
@@ -144,8 +145,8 @@
   pointer-events: none;
 }
 
-.row-mark:hover::before,
-.row-mark:focus-within::before {
+.row-mark:focus-within::before,
+.row-mark:active::before {
   transform: scaleY(1);
 }
 
@@ -155,10 +156,44 @@
     transform var(--dur-2) var(--ease-out);
 }
 
-.row-mark:hover .row-no,
-.row-mark:focus-within .row-no {
+.row-mark:focus-within .row-no,
+.row-mark:active .row-no {
   color: var(--ink);
   transform: translateX(4px);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .row-mark:hover::before {
+    transform: scaleY(1);
+  }
+
+  .row-mark:hover .row-no {
+    color: var(--ink);
+    transform: translateX(4px);
+  }
+}
+
+/* ------------------------------------------------------------
+   区块进入视口入场（L2）：优先用 animation-timeline: view()，
+   不支持时直接保持终态；位移 ≤ 12px，不阻塞交互。
+   ------------------------------------------------------------ */
+@keyframes view-reveal-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@supports (animation-timeline: view()) {
+  .view-reveal {
+    animation: view-reveal-in linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 32%;
+  }
 }
 
 /* ------------------------------------------------------------
@@ -170,19 +205,29 @@
   animation: lists-snap var(--dur-2) var(--ease-snap) both;
 }
 
-/* 上一册 / 下一册：文字移向箭头所指方向 2px */
+/* 上一册 / 下一册：桌面悬停与触屏按下均向箭头方向移动 2px */
 .strip-arrow {
   transition: transform var(--dur-2) var(--ease-out);
 }
 
-.strip-link:hover .strip-arrow,
-.strip-link:focus-visible .strip-arrow {
+.strip-link:focus-visible .strip-arrow,
+.strip-link:active .strip-arrow {
   transform: translateX(2px);
 }
 
-.strip-link[rel="prev"]:hover .strip-arrow,
-.strip-link[rel="prev"]:focus-visible .strip-arrow {
+.strip-link[rel="prev"]:focus-visible .strip-arrow,
+.strip-link[rel="prev"]:active .strip-arrow {
   transform: translateX(-2px);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .strip-link:hover .strip-arrow {
+    transform: translateX(2px);
+  }
+
+  .strip-link[rel="prev"]:hover .strip-arrow {
+    transform: translateX(-2px);
+  }
 }
 
 /* ------------------------------------------------------------
@@ -196,5 +241,11 @@
   .part-mark {
     animation-delay: 0ms !important;
     transition-delay: 0ms !important;
+  }
+
+  .view-reveal {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
   }
 }

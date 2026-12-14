@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 
 type Mode = "light" | "dark";
@@ -18,14 +18,16 @@ function apply(mode: Mode) {
   try {
     localStorage.setItem("theme", mode);
   } catch {}
+  window.dispatchEvent(new CustomEvent("blog:theme-changed", { detail: { mode } }));
 }
 
 /**
  * 主题拨杆（写实控件 1/5）：轨道凹槽 + 橡胶手柄，两态。
- * 原生 button + aria-pressed，键盘可操作；reduced-motion 下只保留颜色变化。
+ * 原生 button + aria-pressed，键盘可操作；激活侧位于深色手柄上方，使用高对比浅字。
  */
 export function ThemeToggle({ className }: { className?: string }) {
   const [mode, setMode] = useState<Mode | null>(null);
+  const modeRef = useRef<Mode>("light");
 
   useEffect(() => {
     const stored = (() => {
@@ -37,7 +39,19 @@ export function ThemeToggle({ className }: { className?: string }) {
     })();
     const initial: Mode =
       stored ?? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    modeRef.current = initial;
     setMode(initial);
+  }, []);
+
+  useEffect(() => {
+    const onToggle = () => {
+      const next: Mode = modeRef.current === "dark" ? "light" : "dark";
+      modeRef.current = next;
+      setMode(next);
+      apply(next);
+    };
+    window.addEventListener("blog:toggle-theme", onToggle);
+    return () => window.removeEventListener("blog:toggle-theme", onToggle);
   }, []);
 
   const isDark = mode === "dark";
@@ -49,9 +63,11 @@ export function ThemeToggle({ className }: { className?: string }) {
       aria-checked={isDark}
       aria-pressed={isDark}
       aria-label={isDark ? "切换到浅色主题" : "切换到深色主题"}
-      title={isDark ? "LGT / DRK" : "LGT / DRK"}
+      title="LGT / DRK"
+      data-material-sound="plastic"
       onClick={() => {
         const next: Mode = isDark ? "light" : "dark";
+        modeRef.current = next;
         setMode(next);
         apply(next);
       }}
@@ -60,13 +76,19 @@ export function ThemeToggle({ className }: { className?: string }) {
       <span className="sr-only">{isDark ? "DRK" : "LGT"}</span>
       <span
         aria-hidden
-        className="mono relative z-[1] flex w-1/2 justify-center text-[0.625rem] tracking-[0.12em] text-[#4a463d] uppercase"
+        className={cn(
+          "mono relative z-[1] flex w-1/2 justify-center text-[0.625rem] tracking-[0.12em] uppercase transition-colors",
+          !isDark ? "text-[#f2eee4]" : "text-[#7d7970]",
+        )}
       >
         LGT
       </span>
       <span
         aria-hidden
-        className="mono relative z-[1] flex w-1/2 justify-center text-[0.625rem] tracking-[0.12em] text-[#8b8578] uppercase"
+        className={cn(
+          "mono relative z-[1] flex w-1/2 justify-center text-[0.625rem] tracking-[0.12em] uppercase transition-colors",
+          isDark ? "text-[#f2eee4]" : "text-[#5b564c]",
+        )}
       >
         DRK
       </span>

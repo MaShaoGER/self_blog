@@ -17,7 +17,8 @@
     outline-color var(--dur-2) var(--ease-out);
 }
 
-@media (hover: hover) {
+/* 悬停仅限细指针；触屏替代：globals.css 的 :active 下移 3px */
+@media (hover: hover) and (pointer: fine) {
   .keybtn:hover:not(:active):not(:disabled):not([data-pressed="true"]) {
     transform: translateY(-1px);
     box-shadow:
@@ -51,32 +52,54 @@ a.underline {
   text-underline-offset: 0.22em;
 }
 
-.link-underline:hover,
-a.underline:hover {
+/* 触屏替代：:active 变色；细指针悬停加粗下划线 */
+.link-underline:active,
+a.underline:active {
   color: var(--accent-ink);
-  text-decoration-color: var(--accent);
-  text-decoration-thickness: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .link-underline:hover,
+  a.underline:hover {
+    color: var(--accent-ink);
+    text-decoration-color: var(--accent);
+    text-decoration-thickness: 2px;
+  }
 }
 
 /* ------------------------------------------------------------
-   3a. 编号 NoMark：所在行悬停 / 其中链接聚焦时数字转强调色
+   3a. 编号 NoMark：所在行细指针悬停 / 聚焦 / 触屏按下时数字转强调色
    （.no-mark-tag / .no-mark-num 由 components/ui/marks.tsx 输出）
    ------------------------------------------------------------ */
 .no-mark-num {
   transition: color var(--dur-2) var(--ease-out);
 }
 
-:where(a, li, tr):is(:hover, :focus-within) .no-mark-num {
+:where(a, li, tr):is(:focus-within, :active) .no-mark-num {
   color: var(--accent-ink);
 }
 
+@media (hover: hover) and (pointer: fine) {
+  :where(a, li, tr):hover .no-mark-num {
+    color: var(--accent-ink);
+  }
+}
+
 /* ------------------------------------------------------------
-   3b. 刻度尺与条码：进入页面时由左向右扫出一次
+   3b. 刻度尺与条码：进入页面或进入视口时由左向右扫出一次
    （.mark-ruler / .mark-barcode 由 components/ui/marks.tsx 输出）
    ------------------------------------------------------------ */
 .mark-ruler,
 .mark-barcode {
   animation: mark-sweep var(--dur-3) var(--ease-out) both;
+}
+
+@supports (animation-timeline: view()) {
+  .mark-on-view {
+    animation: mark-sweep linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 40%;
+  }
 }
 
 @keyframes mark-sweep {
@@ -202,8 +225,7 @@ a.underline:hover {
 }
 
 /* ------------------------------------------------------------
-   7. 分类标签块：悬停时边框与文字转墨色
-   需主会话在 post-index.tsx / search/page.tsx 的标签 span 上补 .tag-chip。
+   7. 分类标签块：桌面细指针悬停 / 聚焦 / 触屏按下时边框与文字转墨色
    ------------------------------------------------------------ */
 .tag-chip {
   transition:
@@ -211,10 +233,39 @@ a.underline:hover {
     color var(--dur-1) var(--ease-out);
 }
 
-.tag-chip:hover,
-:where(a, .group):is(:hover, :focus-visible, :focus-within) .tag-chip {
+:where(a, .group):is(:focus-visible, :focus-within, :active) .tag-chip {
   border-color: var(--line-ink);
   color: var(--ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tag-chip:hover,
+  :where(a, .group):hover .tag-chip {
+    border-color: var(--line-ink);
+    color: var(--ink);
+  }
+}
+
+/* ------------------------------------------------------------
+   8. 旋钮拖拽跟手：拖动过程中取消指针过渡，松手按 --ease-snap 到位
+   ------------------------------------------------------------ */
+.knob-dial[data-dragging="true"] .knob::after {
+  transition: none;
+}
+
+/* ------------------------------------------------------------
+   9. 图片虚线安全框：仅桌面细指针悬停显示（触屏明确不做，角标常驻）
+   ------------------------------------------------------------ */
+.img-safety-frame {
+  opacity: 0;
+  transition: opacity var(--dur-2) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .group:hover .img-safety-frame,
+  .group:focus-visible .img-safety-frame {
+    opacity: 1;
+  }
 }
 
 /* 减弱动效：globals 已把时长压到近零；这里再把入场延迟清零，避免延迟期间停在 from 状态 */

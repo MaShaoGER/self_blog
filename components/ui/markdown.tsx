@@ -239,51 +239,68 @@ function codeBlockInfo(node: HastNode | undefined) {
   };
 }
 
-// Keep renderer types stable so live edits preserve mounted resource players.
-const markdownComponents: Components = {
-  a: ({ href, children, ...rest }) => {
-    const external = href ? /^https?:\/\//.test(href) : false;
-    return (
-      <a href={href} {...rest} {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
-        {children}
-      </a>
-    );
-  },
-  div: ({ node, children, ...rest }) =>
-    node?.data && "markdownContentGroup" in node.data ? <>{children}</> : <div {...rest}>{children}</div>,
-  pre: ({ node, children, ...rest }) => {
-    const data = node?.data;
-    if (data && "resourceId" in data && typeof data.resourceId === "string") {
-      return <ResourceEmbed key={data.resourceId} id={data.resourceId} />;
-    }
-    const { language, code } = codeBlockInfo(node);
-    return (
-      <div className="my-[1.8em]! border border-line-ink">
-        <CodeToolbar language={language} code={code} />
-        <pre {...rest} className="my-0! border-0!">
+function buildMarkdownComponents(desaturate: boolean): Components {
+  return {
+    a: ({ href, children, ...rest }) => {
+      const external = href ? /^https?:\/\//.test(href) : false;
+      return (
+        <a href={href} {...rest} {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
           {children}
-        </pre>
-      </div>
-    );
-  },
-  img: ({ src, alt }) =>
-    typeof src === "string" && src ? (
-      <ImageLightbox src={src} alt={alt ?? ""} />
-    ) : alt?.startsWith("上传中") ? (
-      <span className="block rounded-md border border-dashed border-line px-4 py-6 text-center text-sm text-muted">
-        图片上传中…
-      </span>
-    ) : null,
-};
+        </a>
+      );
+    },
+    div: ({ node, children, ...rest }) =>
+      node?.data && "markdownContentGroup" in node.data ? <>{children}</> : <div {...rest}>{children}</div>,
+    pre: ({ node, children, ...rest }) => {
+      const data = node?.data;
+      if (data && "resourceId" in data && typeof data.resourceId === "string") {
+        return <ResourceEmbed key={data.resourceId} id={data.resourceId} />;
+      }
+      const { language, code } = codeBlockInfo(node);
+      return (
+        <div className="my-[1.8em]! border border-line-ink">
+          <CodeToolbar language={language} code={code} />
+          <pre {...rest} className="my-0! border-0!">
+            {children}
+          </pre>
+        </div>
+      );
+    },
+    img: ({ src, alt }) => {
+      if (typeof src === "string" && src) {
+        const hasMonoHash = /#mono$/i.test(src);
+        const cleanSrc = hasMonoHash ? src.slice(0, -5) : src;
+        return <ImageLightbox src={cleanSrc} alt={alt ?? ""} desaturate={desaturate || hasMonoHash} />;
+      }
+      return alt?.startsWith("上传中") ? (
+        <span className="block rounded-md border border-dashed border-line px-4 py-6 text-center text-sm text-muted">
+          图片上传中…
+        </span>
+      ) : null;
+    },
+  };
+}
+
+// Keep renderer types stable so live edits preserve mounted resource players.
+const markdownComponents = buildMarkdownComponents(false);
+const markdownComponentsDesaturated = buildMarkdownComponents(true);
 
 /** Shared by public pages and the live editor preview. Raw HTML stays disabled. */
-export function Markdown({ source, className }: { source: string; className?: string }) {
+export function Markdown({
+  source,
+  className,
+  desaturate = false,
+}: {
+  source: string;
+  className?: string;
+  desaturate?: boolean;
+}) {
   return (
     <div className={cn("article", className)}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         rehypePlugins={[rehypeSlug, rehypeCallouts, [rehypeHighlight, { detect: true, ignoreMissing: true }], rehypeCodeBlocks]}
-        components={markdownComponents}
+        components={desaturate ? markdownComponentsDesaturated : markdownComponents}
       >
         {source}
       </ReactMarkdown>

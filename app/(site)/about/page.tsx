@@ -4,6 +4,7 @@ import { getSettings } from "@/lib/settings";
 import { getLivePosts } from "@/lib/posts";
 import { Markdown } from "@/components/ui/markdown";
 import { Barcode, NoMark, Ruler, StatusLine } from "@/components/ui/marks";
+import { SpecSticker } from "@/components/ui/spec-sticker";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "关于" };
@@ -67,7 +68,10 @@ export default async function AboutPage() {
                 />
               )}
               <div className="min-w-0">
-                <h1 className="display text-[clamp(2rem,5vw,3.25rem)] leading-[0.95]">关于</h1>
+                <div className="flex flex-wrap items-center gap-4">
+                  <h1 className="display text-[clamp(2rem,5vw,3.25rem)] leading-[0.95]">关于</h1>
+                  <SpecSticker code="PLATE" label={`${s.author} · ${years.at(-1) ?? new Date().getFullYear()}`} className="hidden sm:inline-flex" />
+                </div>
                 <p className="mono mt-2 text-[0.6875rem] tracking-[0.14em] text-accent uppercase">
                   {s.author} / {s.title}
                 </p>
@@ -114,10 +118,10 @@ export default async function AboutPage() {
 
             <div className="mt-8">
               <StatusLine status="online">SYS.ONLINE</StatusLine>
-              <Ruler className="mt-3 text-line-strong" ticks={22} />
+              <Ruler className="mark-on-view mt-3 text-line-strong" ticks={22} />
               <div className="mt-3 flex items-end justify-between gap-3">
                 <span className="mono text-[0.625rem] tracking-[0.14em] text-faint uppercase">SCALE 1:1</span>
-                <Barcode value={`ABOUT/${s.author}/${s.title}`} className="h-6 w-20 text-ink/60" />
+                <Barcode value={`ABOUT/${s.author}/${s.title}`} className="mark-on-view h-6 w-20 text-ink/60" />
               </div>
             </div>
           </aside>

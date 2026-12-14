@@ -1,7 +1,8 @@
 # self_blog 设计参考 · 工业设计平面系统
 
-版本 v0.1 · 2026-10-18
-依据：三轮讨论 + 你提供的 7 张参考图整理。以后做页面、组件、插图、文案都以这份为准。
+版本 v0.3 · 2026-12-14
+依据：三轮讨论 + 你提供的 7 张参考图整理；v0.2 加写实控件；v0.3 动效分层、规范与代码对齐。以后做页面、组件、插图、文案都以这份为准。
+数值以代码为准：颜色/材质见 `app/globals.css`（`@theme`、`:root`、`.dark`），动效时长与曲线见 `app/motion/tokens.css`；本文只写规则与意图。
 配套：`design-board.png`（设计板）、`source/`（参考图归档）、`graphic-industrial.md`（外部链接清单）。
 
 ---
@@ -10,9 +11,9 @@
 
 **把工业平面设计直接排成网页**：产品目录、技术图纸、铭牌标签、设备手册、品牌档案的版式语言；
 用栅格、编号、等宽字与纸白/墨黑/安全橙来组织内容，图片当档案处理。
-不做可点击的拟物硬件，也不做圆角卡片堆叠的模板博客。
+平面为主，交互点与状态块允许写实控件（见 §11）；不做圆角卡片堆叠的模板博客。整站像一台通电运行的设备：读数在跳、指示灯在亮，但不喧宾夺主。
 
-关键词：`ARCHIVE` · `TECHNICAL` · `UTILITARIAN`
+关键词：`ARCHIVE` · `TECHNICAL` · `UTILITARIAN` · `POWERED-ON`
 
 ---
 
@@ -20,7 +21,7 @@
 
 - **采用**：工业设计平面（graphic industrial）。视觉主体是"排版与档案"，不是"产品照片墙"。
 - **替代**：暖纸 + 陶土橙的编辑风（旧方案，存档于 `README.md`）。
-- **仅作补充**：拟物硬件网页（`industrial.md`），只有微交互手势可借用，整体形态不采用。
+- **写实控件**：按 §11 的 80/20 原则只用于交互点与状态块（v0.2 起采用，取代 v0.1 的"不做拟物"）。
 - **气质锚点**：设备铭牌 / 专利图纸 / 产品目录 / 技术手册 / 设计档案 / 瑞士国际主义排版。
 
 ---
@@ -71,7 +72,7 @@
 
 | 角色 | 字体 | 规格 |
 |---|---|---|
-| 展示标题 | Archivo / Archivo Expanded 800–900；中文 思源黑体 Heavy | 64px / 0.95 / -0.02em |
+| 展示标题 | Archivo / Archivo Expanded 800–900；中文 思源黑体 Heavy | clamp(2.75rem, 10vw, 6rem) / 0.9 / -0.02em（首页铭牌最大 96px） |
 | 章节标题 | Archivo 700；中文 思源黑体 Bold | 40 / 28px / 1.05 |
 | 正文 | Inter 400/500 + 思源黑体 400 | 17px / 1.75 / 0 字距，行宽 62–68ch |
 | 标签 | Archivo Narrow 500 或 IBM Plex Mono 500 | 11px / 全大写 / +0.08em |
@@ -91,22 +92,41 @@
 允许的标记：叉框、裁切角标、条码、刻度尺、警示斜纹、贴纸、十字定位、虚线安全框、编号前缀（NO./FIG./CAT./REV.）、页码。
 **使用原则**：每屏 ≤ 3 类标记；标记必须承载信息（编号、状态、关联），不为装饰而加。
 标题可做 1px 橙/粉套印偏移，只在 hover 或入场时复位。
+- **实时读数**：时钟、状态屏轮播、波形、点阵算一类标记，可以新增，但数据必须真实（时间、滚动、指针、文章数据）。随机数只允许做待机底噪，不得冒充读数。
 
 ### 3.5 图像
 
 - 统一 4:3，1px INK 边框，零圆角
-- 处理：去饱和 90–100%、对比 +5%；可加 3% 噪点；线稿直接单色输出
+- 处理：默认轻度处理 `saturate(.92) contrast(1.02)`（当前实现），不再全站强制去色；可加 3% 噪点；线稿直接单色输出。需要档案感的单图可在 frontmatter 标记去色（待实现）；去色图进入视口或 hover 时用 `--dur-2` 恢复颜色。
 - 图注：`FIG. 01 — 说明 / 来源 / 年份`（mono 11px，灰）
 - hover：显示虚线安全框与 `VIEW / 01` 角标
 - 禁止：投影、圆角、渐变蒙层、彩色滤镜
 
-### 3.6 动效
+### 3.6 动效（v0.3 三层）
 
-- 入场一次：网格线展开 / 编号计数 / 标题错位复位，180–260ms ease-out
-- hover：行底色 `rgba(23,23,26,.03)`、箭头右移 4px、贴纸倾斜 0→-1°
-- 按钮：`translateY(2px)` + 阴影 3px→1px（键帽手感）
-- 状态 LED 呼吸 3s（可关）
-- 全部包 `@media (prefers-reduced-motion: reduce)` 关闭
+- **原则**
+  - 动效表达设备状态，不做装饰。
+  - 只动 `transform` / `opacity` / `clip-path`；canvas 装置除外。
+  - 时长和曲线只引用 `app/motion/tokens.css`：`--dur-1`（120ms 反馈）、`--dur-2`（240ms 悬停）、`--dur-3`（420ms 入场）、`--stagger`（60ms）、`--ease-out`、`--ease-snap`。
+- **L1 反馈层**（按压 / 悬停 / 切换）
+  - 时长不超过 `--dur-2`。
+  - hover 效果包在 `@media (hover: hover) and (pointer: fine)` 里。
+  - 每个 hover 效果都要写明触屏替代方案，三选一：`:active` 按下态 / 进入视口时触发 / 明确不做。
+- **L2 入场层**
+  - 每页一次 boot。
+  - 区块进入视口时触发一次：编号计数、条码扫过（`mark-sweep`）、结构线画出。
+  - 优先用 CSS `animation-timeline: view()`；浏览器不支持时直接显示终态。
+  - 位移不超过 12px；不阻塞交互。
+- **L3 常态层**
+  - 允许持续运行，但必须反映真实状态。
+  - 周期不短于 1s（时钟秒跳除外）；常态位移不超过 4px，透明度变化幅度不超过 0.5。
+  - 同屏常态元素最多 3 个。
+  - 离开视口（`IntersectionObserver`）或标签页隐藏（`visibilitychange`）时必须暂停。
+  - canvas 帧率上限 30fps，`devicePixelRatio` 最高按 2 算；移动端可降帧或改成静态。
+  - 正文阅读区（`.article` 内）禁止常态动效。
+  - 已批准的候选：站头实时时钟、状态屏待机轮播、滚动字条、点阵屏、示波器波形。
+- **主题**：新装置和常态动效以深色主题为精调基准（辉光、LCD、LED）；浅色保证可用、无错位即可，不单独精调。
+- **减弱动效**：新动效不要求适配 `prefers-reduced-motion`；`app/globals.css` 末尾已有的统一减弱规则（及既有组件规则）保留不删。
 
 ---
 
@@ -170,6 +190,18 @@
 - **TOC**：编号列表，当前项橙点。
 - **Comment**：输入框 + 提交按钮，全 mono，显示时间戳。
 
+### 5.1 状态矩阵
+
+| 状态 | 处理 |
+|---|---|
+| hover | 仅桌面；行底色、箭头右移 4px 或下划线画出 |
+| focus-visible | 2px 橙色 outline，offset 2px，两个主题一致 |
+| active | 键帽下移 2–3px、阴影收缩；平面链接只变色 |
+| disabled | `opacity: .45`，`cursor: not-allowed`，不响应 hover |
+| loading | mono 文案 `LOADING…` 加现有 `spin` 0.6s，或 LED 闪烁 |
+| empty | 设备待机语气，如 `NO RECORDS FOUND / TRY ANOTHER QUERY`；可放 1 个常态元素（LED 慢闪）作为低频彩蛋 |
+| error | 安全橙加 `ERR.xxx` 编号和一句中文说明；404 写成 `ERR.404 / SIGNAL LOST` |
+
 ---
 
 ## 6. 文案语气
@@ -184,35 +216,22 @@
 
 ## 7. 双主题
 
-- **浅色**：PAPER 底 + INK 字 + MINT 区块 + 橙/粉强调（主用）
-- **深色**：`#111113` 底 + `#1A1A1C` 面板 + `#E8E4DA` 字 + 同色橙/粉（像机柜/暗室）
+- **浅色**：PAPER 底 + INK 字 + MINT 区块 + 橙/粉强调
+- **深色**：`#111113` 底 + `#1A1A1C` 面板 + `#E8E4DA` 字 + 提亮安全橙 `#FF6A35` / 信号粉 `#FF2D6F`（像机柜/暗室）
 - 跟随系统偏好，右上角提供 `LGT / DRK` 切换（文字按钮，不用图标开关）
-- 深色主题下网格线、边框透明度需单独调（`rgba(232,228,218,.08)`）
+- 深色主题下网格线透明度为 `rgba(232,228,218,.045)`
+- 深色噪点 `screen` 混合 `0.05`
+- LED/LCD 在深色下加强带色晕的 `text-shadow` / `box-shadow`
+- 金属/塑料深色材质 token 见 `app/globals.css` `.dark`
+- 深色是新装置与动效的精调基准，浅色可用即可。
 
 ---
 
 ## 8. 实现映射（Next 16 App Router + Tailwind v4）
 
-```css
-@theme {
-  --color-paper: #EFEBE3;
-  --color-mint: #D3E4D6;
-  --color-ink: #17171A;
-  --color-safety: #E8531F;
-  --color-signal: #FF2D6F;
-  --color-grey: #B7B1A5;
-  --color-dark-bg: #111113;
-  --color-dark-surface: #1A1A1C;
-  --color-dark-text: #E8E4DA;
-  --font-display: "Archivo", "Noto Sans SC", sans-serif;
-  --font-body: "Inter", "Noto Sans SC", sans-serif;
-  --font-mono: "IBM Plex Mono", monospace;
-  --font-label: "Archivo Narrow", "Noto Sans SC", sans-serif;
-  --spacing: 4px;
-}
-```
+token 定义见 `app/globals.css` 与 `app/motion/tokens.css`，此处不再复制数值。
 
-- 字体：`next/font/google` 加载 Archivo / Inter / IBM Plex Mono / Noto Sans SC；中文字体体积大，生产环境建议自托管子集或用系统黑体回落。
+- 字体：`@fontsource` 自托管 Archivo / Inter / IBM Plex Mono，中文回落系统黑体（PingFang SC / 微软雅黑 / Noto Sans SC）。
 - 网格背景：`repeating-linear-gradient` 或 SVG pattern，`pointer-events:none`。
 - 噪点：内联 SVG `feTurbulence` data URI，`position:fixed`，`opacity:.03`，`mix-blend-mode:multiply`。
 - 角标/叉框/条码用纯 CSS/SVG 组件实现，不切图。
@@ -225,10 +244,12 @@
 
 - 渐变紫、玻璃拟态、大圆角卡片 + 统一软阴影
 - 满屏荧光色、故障艺术、赛博朋克霓虹
-- 可点击的拟物硬件（旋钮、拨杆做成真实控件）
+- 写实控件进入正文阅读区，或数量超过 §11 上限
 - 符号过载：一屏同时出现条码、斜纹、叉框、刻度、贴纸
 - 纯白 `#fff` / 纯黑 `#000`；广告感 CTA
 - emoji 当图标；"卡片瀑布流"
+- 用随机数冒充读数；与数据无关的无限循环装饰动画
+- 鼠标拖尾、全屏粒子背景、视差滚动
 
 ---
 
@@ -236,16 +257,19 @@
 
 - [ ] 390 / 768 / 1024 / 1440 四档正常，移动端文章可读
 - [ ] 正文对比度 ≥ 4.5:1，focus-visible 清晰
-- [ ] 键盘可走完全站；reduced-motion 生效
+- [ ] 键盘可走完全站
 - [ ] 列表 200 篇滚动流畅；图片懒加载
 - [ ] 深色/浅色主题视觉一致，无纯白纯黑
 - [ ] 打印样式（档案页 A4 可打印）
 - [ ] 首屏无字体闪烁（font-display: swap + 预加载）
 - [ ] 无圆角 > 4px 的卡片；渐变只允许出现在图像处理中
+- [ ] 常态动效离屏或标签页隐藏时暂停（Performance 面板确认无持续帧）
+- [ ] 触屏上每个 hover 效果都有替代，或明确不做
+- [ ] 深色主题下装置与动效精调到位，浅色可用无错位
 
 ---
 
-## 11. 写实控件（v0.2 补充）
+## 11. 写实控件
 
 设计板：`controls-board.png` / `controls-board.html`
 
@@ -286,9 +310,8 @@
 
 ### 11.5 动效与声音
 
-- press 80ms、toggle 120ms、knob 惯性 60ms；阴影随位移收缩
-- 可选音效：click / toggle 3–8ms，默认静音，设置里开
-- `prefers-reduced-motion` 下只保留颜色变化
+- 按压 `--dur-1`；旋钮换档用 `--ease-snap` 略过冲；阴影随位移收缩
+- 可选音效（`components/site/interaction-sound.tsx`）：仅桌面细指针设备（`(hover: hover) and (pointer: fine)`）显示开关，默认静音、`localStorage` 持久化；点击时合成 metal / glass / plastic 三种材质碰撞声，时长约 45–270ms
 
 ### 11.6 参考
 
@@ -309,6 +332,7 @@
 
 ## 12. 下一步
 
-1. 确认方向（或调整 token）。
-2. 按本文档出首页 + 文章页视觉稿（静态 HTML 或直接进 Next 路由）。
-3. 确认后更新 `AGENTS.md` 的设计取向一节，替换暖纸方案。
+1. P1：站头实时时钟、状态屏待机轮播、区块进入视口动画
+2. P2：首页主装置（点阵屏 / 示波器）
+3. P3：滚动字条、旋钮惯性与 LED 环、可拖拽贴纸、深色辉光
+4. 图片按需去色（frontmatter 字段）

@@ -18,9 +18,9 @@ export function Screw({ size = 11, className }: { size?: number; className?: str
 }
 
 /** 四角螺丝：包一层容器，自动定位到四角 */
-export function ScrewCorners({ className, children }: { className?: string; children?: React.ReactNode }) {
+export function ScrewCorners({ className, children, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn("screw-corners relative", className)}>
+    <div className={cn("screw-corners relative", className)} {...props}>
       <Screw />
       <Screw />
       <Screw />

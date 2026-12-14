@@ -68,6 +68,10 @@
   transition-delay: var(--dur-2);
 }
 
+.dark .nav-active-bar {
+  box-shadow: 0 0 10px color-mix(in oklab, var(--accent) 65%, transparent);
+}
+
 /* ------------------------------------------------------------
    站头滚动状态：底部 1px 墨线加深
    （components/site/header-scroll.tsx 往 html 上挂 .is-scrolled）
@@ -111,7 +115,8 @@ html.theme-anim *::after {
 }
 
 /* ------------------------------------------------------------
-   站头与页脚链接：悬停时下划线从左向右画出
+   站头与页脚链接：桌面细指针悬停时下划线从左向右画出；
+   触屏替代：:active 按下态变色，:focus-visible 保留画线。
    ------------------------------------------------------------ */
 .link-draw {
   position: relative;
@@ -130,9 +135,40 @@ html.theme-anim *::after {
   transition: transform var(--dur-2) var(--ease-out);
 }
 
-.link-draw:hover::after,
+.link-draw:active {
+  color: var(--accent-ink);
+}
+
 .link-draw:focus-visible::after {
   transform: scaleX(1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .link-draw:hover::after {
+    transform: scaleX(1);
+  }
+}
+
+/* ------------------------------------------------------------
+   页脚真实数据滚动字条（L3）：离屏/隐藏或悬停/聚焦时暂停
+   ------------------------------------------------------------ */
+@keyframes ticker-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.ticker-track {
+  animation: ticker-scroll 36s linear infinite;
+}
+
+.ticker-track[data-paused="true"],
+.ticker-wrap:hover .ticker-track,
+.ticker-wrap:focus-within .ticker-track {
+  animation-play-state: paused;
 }
 
 /* ------------------------------------------------------------
@@ -149,4 +185,15 @@ html.theme-anim *::after {
   .nav-active-bar[data-shift="true"] {
     transition-delay: 0s;
   }
+}
+
+.sound-toggle { display: none; }
+
+@media (hover: hover) and (pointer: fine) {
+  .sound-toggle { display: inline-flex; }
+
+  #main {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='25' height='25' viewBox='0 0 25 25'%3E%3Cpath d='M12.5 3v7M12.5 15v7M3 12.5h7M15 12.5h7' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M12.5 3v7M12.5 15v7M3 12.5h7M15 12.5h7' stroke='%233c3b39' stroke-width='1' stroke-linecap='round'/%3E%3Ccircle cx='12.5' cy='12.5' r='1' fill='%23e8531f'/%3E%3C/svg%3E") 12 12, crosshair;
+  }
+  #main :where(p, h1, h2, h3, h4, h5, h6, input:not([type='button']):not([type='submit']), textarea, [contenteditable='true']) { cursor: text; }
 }

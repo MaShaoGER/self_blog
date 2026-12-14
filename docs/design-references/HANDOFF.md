@@ -13,7 +13,7 @@
 > 按其中的「工业设计平面 + 关键控件写实（80/20）」方向，继续 self_blog 的 UI 改造。
 > **前台页面、登录页、后台侧栏与内容区均已完成**；剩余重点见「6. 待办」。
 > 约束：不新增 UI 组件库/重型依赖；每步 `pnpm typecheck`；移动端后台可发文；
-> 双主题与 `prefers-reduced-motion`；界面文案中文；设计细节按 `design-reference.md` 执行。
+> 双主题（新装置以深色为精调基准，浅色可用即可；新动效不要求适配 `prefers-reduced-motion`，现有减弱规则保留）；界面文案中文；设计细节按 `design-reference.md` 执行。
 
 ---
 
@@ -143,7 +143,7 @@
 - 光照：左上 45°；高光 1px、暗边 2px、阴影 ≤3 层
 - 规格：键帽按钮（高 40–44，3px 实体阴影，按下位移 3px）、拨杆（主题切换）、旋钮（−135°～135°，慎用）、凹槽输入框、LCD 状态屏、LED 状态灯、丝印标签（Arial Narrow 700 / 11px / +0.22em）
 - 只用于：主题切换、订阅/发布、搜索、分页、评论区、阅读进度、后台发布
-- 必须原生 `button/input/a`，键盘可操作、有焦点态、尊重 `prefers-reduced-motion`
+- 必须原生 `button/input/a`，键盘可操作、有焦点态；新动效不要求适配 `prefers-reduced-motion`（现有减弱规则保留）
 
 ---
 
@@ -201,7 +201,7 @@
 
 1. **分享层**（未做）：动态 OG 图（`next/og` 生成铭牌式封面，需自托管中文字体子集）、
    JSON-LD（BlogPosting / Person / WebSite）、RSS 全文（当前只有摘要）。
-2. 键盘走查全站、`prefers-reduced-motion` 逐项确认（progress / 灯箱 / 复制已覆盖）。
+2. 键盘走查全站（已有组件的 `prefers-reduced-motion` 规则保留，新动效不再要求逐项适配）。
 3. 200 篇文章的列表性能与图片懒加载。
 4. 打印样式（档案页 A4，`@media print` 目前只隐藏 `.no-print`）。
 5. 中文正文行宽在 768–1024 之间的中间态（当前 624px 固定，窄屏依赖自然换行）。

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { cn } from "@/lib/cn";
 
 /** 从 tokens.css 读时长/缓动，保证与全站动效约定一致。 */
 function motionVar(name: string, fallback: string): string {
@@ -19,7 +20,15 @@ function motionMs(name: string, fallback: number): number {
  * 图片本体仍在正文里由 RSC 渲染，这里只承担交互与浮层。
  * 打开/关闭时用 FLIP（量起止矩形 + transform）从缩略图原位放大、缩回。
  */
-export function ImageLightbox({ src, alt }: { src: string; alt: string }) {
+export function ImageLightbox({
+  src,
+  alt,
+  desaturate = false,
+}: {
+  src: string;
+  alt: string;
+  desaturate?: boolean;
+}) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const thumbRef = useRef<HTMLImageElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -29,8 +38,30 @@ export function ImageLightbox({ src, alt }: { src: string; alt: string }) {
   const busy = useRef(false);
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
+  const [inView, setInView] = useState(false);
 
   useEffect(() => setMounted(true), []);
+
+  // 按需去色档案图：进入视口时平滑恢复色彩（桌面同时支持 hover 提前恢复）
+  useEffect(() => {
+    if (!desaturate) return;
+    const img = thumbRef.current;
+    if (!img || typeof IntersectionObserver === "undefined") {
+      setInView(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setInView(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.45 },
+    );
+    observer.observe(img);
+    return () => observer.disconnect();
+  }, [desaturate]);
 
   // 打开时锁 body 滚动，关闭/卸载时恢复
   useEffect(() => {
@@ -146,13 +177,25 @@ export function ImageLightbox({ src, alt }: { src: string; alt: string }) {
         className="group relative my-[2em]! block w-full cursor-zoom-in border-0 bg-transparent p-0 text-left"
       >
         {/* eslint-disable-next-line @next/next/no-img-element -- 正文图片，外框与留白交给按钮 */}
-        <img ref={thumbRef} src={src} alt={alt} loading="lazy" decoding="async" className="m-0!" />
+        <img
+          ref={thumbRef}
+          src={src}
+          alt={alt}
+          loading="lazy"
+          decoding="async"
+          data-in-view={desaturate && inView ? "true" : undefined}
+          className={cn("m-0!", desaturate && "img-archive")}
+        />
+        <span
+          aria-hidden
+          className="img-safety-frame pointer-events-none absolute inset-1.5 border border-dashed border-accent/80"
+        />
         <span
           aria-hidden
           className="mono pointer-events-none absolute right-0 bottom-0 flex items-center gap-1.5 border border-line-ink bg-paper px-2 py-1 text-[0.5625rem] leading-none tracking-[0.18em] text-ink uppercase opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
         >
           <span className="size-1 bg-accent" />
-          放大 / ZOOM
+          VIEW / ZOOM
         </span>
       </button>
 

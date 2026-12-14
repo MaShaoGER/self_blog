@@ -43,6 +43,7 @@ function parse(slug: string, raw: string): Post {
     status,
     featured: Boolean(data.featured),
     series: data.series ? String(data.series).trim() || undefined : undefined,
+    desaturate: data.desaturate ? true : undefined,
     content,
     ...readingStats(content),
   };
@@ -213,6 +214,9 @@ function serialise(input: PostInput, prev: Post | null): string {
   if (input.cover?.trim()) fm.cover = input.cover.trim();
   if (input.featured) fm.featured = true;
   if (input.series?.trim()) fm.series = input.series.trim();
+  if (input.desaturate === true || (input.desaturate === undefined && prev?.desaturate)) {
+    fm.desaturate = true;
+  }
   return matter.stringify(input.content.endsWith("\n") ? input.content : `${input.content}\n`, fm);
 }
 

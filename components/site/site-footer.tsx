@@ -1,12 +1,33 @@
 import Link from "next/link";
 import { Barcode } from "@/components/ui/marks";
+import { TelemetryTicker, type TickerItem } from "@/components/site/telemetry-ticker";
 import { NAV_DESTINATIONS, type SiteNavigation, type SiteFooterSettings } from "@/shared/site-chrome";
 
+export type FooterTelemetry = {
+  postCount: number;
+  totalWords: number;
+  span: string;
+  latestDate: string;
+  latestTitle: string;
+};
+
 /**
- * 页脚：规格表式。左站点参数（搭建 / 栈 / 更新 / 订阅），右条码 + 版权。
+ * 页脚：真实数据字条 + 规格表式参数 + 条码。
  * 视觉上是一条收口的墨线 + mono 参数，不做营销区块。
  */
-export function SiteFooter({ title, author, navigation, footer }: { title: string; author: string; navigation: SiteNavigation; footer: SiteFooterSettings }) {
+export function SiteFooter({
+  title,
+  author,
+  navigation,
+  footer,
+  telemetry,
+}: {
+  title: string;
+  author: string;
+  navigation: SiteNavigation;
+  footer: SiteFooterSettings;
+  telemetry?: FooterTelemetry;
+}) {
   const year = new Date().getFullYear();
   const specs = [
     { k: footer.buildLabel, v: footer.buildValue },
@@ -15,10 +36,22 @@ export function SiteFooter({ title, author, navigation, footer }: { title: strin
     { k: footer.revisionLabel, v: `© ${year}` },
   ];
 
+  const tickerItems: TickerItem[] = telemetry
+    ? [
+        { label: "ARCHIVE", value: `${String(telemetry.postCount).padStart(2, "0")} ENTRIES` },
+        { label: "WORDS", value: telemetry.totalWords.toLocaleString("en-US") },
+        { label: "SPAN", value: telemetry.span },
+        { label: "UPDATED", value: telemetry.latestDate },
+        ...(telemetry.latestTitle ? [{ label: "LATEST", value: telemetry.latestTitle }] : []),
+        { label: "BUILD", value: footer.buildValue },
+      ]
+    : [];
+
   return (
     <footer className="no-print mt-auto border-t border-line-ink">
+      {tickerItems.length > 0 && <TelemetryTicker items={tickerItems} />}
       <div className="wrap">
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-5 py-8 sm:grid-cols-4">
+        <dl className="view-reveal grid grid-cols-2 gap-x-6 gap-y-5 py-8 sm:grid-cols-4">
           {specs.map((s, index) => (
             <div key={index} className="min-w-0">
               <dt className="label break-words text-faint">{s.k}</dt>
@@ -46,7 +79,7 @@ export function SiteFooter({ title, author, navigation, footer }: { title: strin
                 {footer.manageLabel}
               </Link>
             </nav>
-            <Barcode value={`${footer.brandPrefix}/${year}/${author}`} className="hidden h-6 w-40 shrink-0 text-ink/70 xl:block" />
+            <Barcode value={`${footer.brandPrefix}/${year}/${author}`} className="mark-on-view hidden h-6 w-40 shrink-0 text-ink/70 xl:block" />
           </div>
         </div>
       </div>

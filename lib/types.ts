@@ -16,6 +16,8 @@ export type PostMeta = {
   featured?: boolean;
   /** Optional series name. Posts sharing it form a numbered run, ordered by date. */
   series?: string;
+  /** Optional archive-style image desaturation for cover and body figures. */
+  desaturate?: boolean;
   readingTime: number;
   wordCount: number;
 };
@@ -35,6 +37,7 @@ export type PostInput = {
   status: PostStatus;
   featured?: boolean;
   series?: string;
+  desaturate?: boolean;
   content: string;
 };
 

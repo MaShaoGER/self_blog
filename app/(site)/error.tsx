@@ -15,12 +15,13 @@ export default function SiteError({ error, reset }: { error: Error & { digest?: 
     <div className="sheet status-boot">
       <div className="wrap py-14 lg:py-20">
         <div className="status-rule mono flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-line-ink pb-2 text-[0.6875rem] tracking-[0.14em] uppercase">
-          <span className="flex items-baseline gap-3">
-            <span className="text-signal">FAULT</span>
+          <span className="flex items-center gap-2.5">
+            <span aria-hidden className="led led-signal led-standby shrink-0 scale-90" />
+            <span className="text-accent-ink">ERR.500</span>
             <span aria-hidden className="text-faint">
               /
             </span>
-            <span className="text-muted">RUNTIME</span>
+            <span className="text-muted">FAULT</span>
           </span>
           <span className="status-code text-faint tabular-nums">
             {error.digest ? `CODE ${error.digest.slice(0, 8)}` : "CODE ————"}
