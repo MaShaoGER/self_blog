@@ -1,6 +1,6 @@
-# 手动部署与更新
+# 部署与更新
 
-内容、配置与程序各自保存。日常在后台写文章、换图、维护项目、改文案，保存后生效；程序修改后推送 Git，再在 VPS 手动执行一次更新命令。
+内容、配置与程序各自保存。日常在后台写文章、换图、维护项目、改文案，保存后生效；程序修改推送到 main 后，由 GitHub Actions 构建镜像。开启自动更新的 VPS 会拉取通过检查的版本。
 
 ## 目录
 
@@ -51,7 +51,25 @@ chmod 600 /etc/self_blog/*.env
 
 将整个 `/uploads/` 转发给应用，已有网关若配置了静态目录直出，需要一并移除。应用会为公开图片设置长期缓存，并按资源权限提供视频和 Range 响应。CDN 应遵循应用的缓存头，尤其是视频的 `private, no-store`。视频上传入口 `/api/videos` 需要允许 200 MiB 请求体并流式转发；其余路径沿用原来的请求限制。
 
-## 手动更新
+## GitHub 构建与 VPS 自动更新
+
+GitHub Actions 运行 `pnpm check:release`，构建 Linux AMD64 镜像，以空数据运行 Docker 健康检查并访问首页、登录页。通过后发布提交专属标签，并把当前 main 的通过版本发布为 `ghcr.io/mashaoger/self_blog:main`。VPS 使用标签查找镜像摘要，随后只使用摘要拉取和部署。私有包需要先以服务运行账号登录 GHCR，给该账号配置只读拉取凭据。
+
+首次接管时，将构建摘要的 64 位十六进制值赋给 `BLOG_IMAGE_DIGEST`。先核对已在运行的镜像与 `state/current-image`，并保留该镜像。将宿主机干净的工作区快进到已审查版本，安装脚本和单元。先在现有预览或隔离实例试装构建日志中记录的完整镜像引用，确认健康与可回退，再启用定时器。
+
+```sh
+install -m 755 deploy/self-blog-update /usr/local/bin/self-blog-update
+install -m 644 deploy/systemd/self-blog-autodeploy.service deploy/systemd/self-blog-autodeploy.timer /etc/systemd/system/
+systemctl daemon-reload
+self-blog-update --image ghcr.io/mashaoger/self_blog@sha256:"$BLOG_IMAGE_DIGEST"
+systemctl enable --now self-blog-autodeploy.timer
+```
+
+定时器每两分钟检查一次。切换前备份外部数据，健康检查失败时尝试恢复先前镜像，同时暂停该摘要的自动部署。手动回退同样暂停被换下的摘要。修复后可以发布新的提交，或显式用 `--image` 重试已知摘要。检查部署日志用 `journalctl -u self-blog-autodeploy.service`，暂停自动更新用 `systemctl disable --now self-blog-autodeploy.timer`。
+
+Compose、部署脚本、网关示例和数据迁移脚本的 Git 指纹必须与候选镜像一致。涉及这些文件时，先停定时器，核对配置和数据兼容性，快进 VPS 工作区并更新安装的单元、脚本或私有配置，再以 `--image` 明确部署对应摘要。涉及其他文件中的数据格式变更时，同样先停自动更新并安排兼容性验证。配置了 `BLOG_DEPLOY_HEALTH_URL` 时，部署也会校验实际 HTTPS 入口的健康响应。私有预览可用 `BLOG_DEPLOY_HEALTH_CA_FILE` 指定可信证书。
+
+## 从源码手动更新
 
 先在开发电脑测试并提交推送代码，再在 VPS 运行：
 
@@ -67,7 +85,7 @@ self-blog-update
 BLOG_DEPLOY_CONFIG=/etc/self_blog/deploy.env sh /opt/self_blog/deploy/update.sh
 ```
 
-每次执行会检查工作区、目录和锁，备份内容，`fetch` 后仅允许 fast-forward 更新，构建独立镜像，再等待应用健康检查。构建前失败保留原服务；启动或健康检查失败时尝试恢复已记录的上一镜像。更新不会覆盖私有环境文件或内容目录。没有自动触发器。
+每次执行会检查工作区、目录和锁，备份内容，`fetch` 后仅允许 fast-forward 更新，构建独立镜像，再等待应用健康检查。构建前失败保留原服务；启动或健康检查失败时尝试恢复已记录的上一镜像。更新不会覆盖私有环境文件或内容目录。
 
 公网 DNS 和证书就绪后，可在 `deploy.env` 设置 `BLOG_DEPLOY_HEALTH_URL=https://你的域名/healthz`。更新会从 VPS 通过该 HTTPS 地址验证证书、状态码和应用健康响应。探活失败走同一回退流程，回退后会再次检查公网入口。SSH 隧道预览可留空。
 
