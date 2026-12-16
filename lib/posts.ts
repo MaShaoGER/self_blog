@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
@@ -105,10 +106,15 @@ export async function getAllPostsAdmin(): Promise<Post[]> {
   return readAll();
 }
 
-export async function getLivePosts(): Promise<PostMeta[]> {
+// 前台布局、文章、系列与推荐共用一次目录扫描。后台写入后的回读仍走 getPost。
+export const getLivePostsWithContent = cache(async (): Promise<Post[]> => {
   const now = Date.now();
-  return (await readAll()).filter((p) => isLive(p, now)).map(meta);
-}
+  return (await readAll()).filter((p) => isLive(p, now));
+});
+
+export const getLivePosts = cache(async (): Promise<PostMeta[]> => {
+  return (await getLivePostsWithContent()).map(meta);
+});
 
 export async function getPost(slug: string): Promise<Post | null> {
   if (!isValidSlug(slug)) return null;
@@ -116,8 +122,8 @@ export async function getPost(slug: string): Promise<Post | null> {
 }
 
 export async function getLivePost(slug: string): Promise<Post | null> {
-  const p = await getPost(slug);
-  return p && isLive(p) ? p : null;
+  if (!isValidSlug(slug)) return null;
+  return (await getLivePostsWithContent()).find((p) => p.slug === slug) ?? null;
 }
 
 export async function getAllTags(): Promise<{ tag: string; count: number }[]> {

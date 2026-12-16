@@ -91,6 +91,7 @@ test('isolated standalone serves media with access controls and detects storage 
   await setVideoVisibility('public');
 
   const env = { ...process.env, NODE_ENV: 'production', NODE_PATH: '', BLOG_DATA_DIR: data,
+    SITE_URL: 'https://blog.example.com',
     BLOG_ADMIN_PASSWORD: 'standalone-test-only-password',
     BLOG_SESSION_SECRET: 'standalone-test-only-secret-at-least-32-characters' };
   const sample = path.join(data, 'uploads/sample.webp');
@@ -126,6 +127,45 @@ test('isolated standalone serves media with access controls and detects storage 
   const privateVideo = await fetch(videoUrl, { method: 'HEAD' });
   assert.equal(privateVideo.status, 404);
   assert.equal(privateVideo.headers.get('cache-control'), 'private, no-store');
+
+  await t.test('public sharing uses local fonts and excludes private or scheduled content', async () => {
+    const save = (slug, status, title, body) => writeFile(path.join(data, 'posts', slug + '.md'), [
+      '---', 'title: ' + JSON.stringify(title), 'status: ' + status, 'excerpt: 简介',
+      'date: ' + (status === 'scheduled' ? '2099-01-01' : '2026-01-01'), '---', body,
+    ].join('\n'));
+    await save('first', 'published', '测试 </script> & 分享', [
+      '**全文** [目录](/archive) ![样例](/uploads/sample.webp#mono)',
+      '[无效](javascript:bad) <script>bad()</script>',
+      '[私有视频](' + videoPath + ')',
+      '```resource', videoRecord.id, '```',
+    ].join('\n'));
+    await save('later', 'scheduled', 'future-title', 'not-yet');
+    await save('draft', 'draft', 'draft-title', 'not-public');
+    for (const slug of ['later', 'draft', 'missing']) {
+      assert.equal((await fetch(origin + '/api/share/' + slug)).status, 404);
+    }
+    const card = await fetch(origin + '/api/share/first');
+    assert.equal(card.status, 200);
+    assert.match(card.headers.get('content-type'), /image\/png/);
+    const png = Buffer.from(await card.arrayBuffer());
+    assert.equal(png.readUInt32BE(16), 1200);
+    assert.equal(png.readUInt32BE(20), 630);
+    const page = await (await fetch(origin + '/posts/first')).text();
+    const schema = JSON.parse(page.match(/<script[^>]*type="application\/ld\+json"[^>]*>(.*?)<\/script>/s)[1]);
+    assert.equal(schema['@type'], 'BlogPosting');
+    assert.equal(schema.headline, '测试 </script> & 分享');
+    assert.equal(schema.image, 'https://blog.example.com/api/share/first');
+    const feed = await (await fetch(origin + '/feed.xml')).text();
+    assert.match(feed, /<description>简介<\/description>/);
+    assert.match(feed, /<content:encoded>.*&lt;strong&gt;全文/s);
+    assert.ok(feed.includes('https://blog.example.com/archive'));
+    assert.ok(feed.includes('https://blog.example.com/uploads/sample.webp'));
+    assert.doesNotMatch(feed, /draft-title|future-title|javascript:|&lt;script|#mono/);
+    assert.ok(!feed.includes(videoRecord.id) && !feed.includes(videoPath));
+    await setVideoVisibility('public');
+    const publicFeed = await (await fetch(origin + '/feed.xml')).text();
+    assert.ok(publicFeed.includes('https://blog.example.com/resources/' + videoRecord.id));
+  });
 
   const admin = await fetch(`${origin}/admin/media`, { redirect: 'manual' });
   assert.equal(admin.status, 307);

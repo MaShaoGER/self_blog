@@ -150,13 +150,14 @@ export function Editor({ initial, originalSlug: initialOriginal }: { initial: Po
   );
 
   const flushMarkdownSync = useCallback((ed?: TiptapEditor | null) => {
-    if (syncTimerRef.current) {
-      clearTimeout(syncTimerRef.current);
-      syncTimerRef.current = null;
-    }
+    if (!syncTimerRef.current) return postRef.current.content;
+    clearTimeout(syncTimerRef.current);
+    syncTimerRef.current = null;
+
     const target = ed ?? editorRef.current;
     if (!target) return postRef.current.content;
     const md = target.getMarkdown();
+    postRef.current = { ...postRef.current, content: md };
     setPost((p) => (p.content === md ? p : { ...p, content: md }));
     setOutline(extractEditorOutline(target));
     return md;
@@ -210,7 +211,6 @@ export function Editor({ initial, originalSlug: initialOriginal }: { initial: Po
       if (suppressEditorUpdateRef.current || !transaction.docChanged) return;
       if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
       syncTimerRef.current = setTimeout(() => {
-        syncTimerRef.current = null;
         flushMarkdownSync(ed);
       }, 260);
     },

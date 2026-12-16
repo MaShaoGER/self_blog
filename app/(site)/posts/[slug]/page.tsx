@@ -1,3 +1,5 @@
+import { shareImage, StructuredData } from "@/components/site/structured-data";
+import { getSettings } from "@/lib/settings";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PostTitle } from "@/components/site/post-link";
@@ -39,7 +41,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       publishedTime: post.date,
       modifiedTime: post.updated,
       tags: post.tags,
-      images: post.cover ? [{ url: post.cover }] : undefined,
+      images: [{ url: shareImage(post), alt: post.title }],
     },
   };
 }
@@ -49,11 +51,12 @@ export default async function PostPage({ params }: Props) {
   const post = await getLivePost(slug);
   if (!post) notFound();
 
-  const [all, comments, series, related] = await Promise.all([
+  const [all, comments, series, related, site] = await Promise.all([
     getLivePosts(),
     getApprovedComments(post.slug),
     post.series ? getSeries(post.series) : Promise.resolve(null),
     getRelatedPosts(post.slug, 3),
+    getSettings(),
   ]);
   const i = all.findIndex((p) => p.slug === post.slug);
   // 列表按时间倒序：older 是下一篇（更早），newer 是上一篇（更新）
@@ -71,6 +74,7 @@ export default async function PostPage({ params }: Props) {
 
   return (
     <article className="wrap pt-8 pb-20 lg:pt-12 lg:pb-28">
+      <StructuredData site={site} post={post} />
       {/* 页头：编号 / 分类 / 修订 → 标题 → 副标题 */}
       <header className="max-w-[52rem]">
         <div className="mono flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-b border-line-ink pb-2 text-[0.6875rem] tracking-[0.14em] uppercase">

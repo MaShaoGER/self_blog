@@ -1,3 +1,4 @@
+import { StructuredData } from "@/components/site/structured-data";
 import Link from "next/link";
 import { getLivePosts } from "@/lib/posts";
 import { readProjects } from "@/lib/projects";
@@ -32,6 +33,7 @@ export default async function HomePage() {
 
   return (
     <HomeDeckProvider posts={posts}>
+    <StructuredData site={s} />
     <div className="sheet [&_p]:[overflow-wrap:anywhere] [&_h1]:[overflow-wrap:anywhere] [&_h2]:[overflow-wrap:anywhere] [&_dt]:[overflow-wrap:anywhere] [&_dd]:[overflow-wrap:anywhere] [&_aside_span]:[overflow-wrap:anywhere]">
       {/* 铭牌 */}
       <section

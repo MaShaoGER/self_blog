@@ -25,6 +25,11 @@ const nextConfig: NextConfig = {
   // ...but trace them into the standalone output for routes that import lib/uploads.
   // Include companion DLLs / shared libraries that native-module tracing can miss.
   outputFileTracingIncludes: {
+    "/api/share/*": [
+      "./assets/share/*", "./scripts/share-card.mjs", "./node_modules/next/og.js",
+      "./node_modules/next/dist/server/og/image-response.js",
+      "./node_modules/next/dist/compiled/@vercel/og/**/*",
+    ],
     "/api/upload": sharpRuntimeFiles,
     "/uploads/*": sharpRuntimeFiles,
     "/admin/media": sharpRuntimeFiles,

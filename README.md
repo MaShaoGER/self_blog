@@ -23,7 +23,7 @@ pnpm typecheck   # 类型检查
 
 - **账号管理**：管理员创建、停用、重置协作者账号，区分管理员与编辑。
 - **我的账号**：修改密码、查看登录设备、退出自己的其他设备。
-- **文章与图库**：Markdown 编辑、草稿与定时发布、图片上传与 WebP 转换；工具栏可插入本地视频或视频网站链接。
+- **文章与图库**：Tiptap 所见即所得与 Markdown 源码切换、草稿自动保存与定时发布、图片上传与 WebP 转换；工具栏可插入本地视频或视频网站链接。
 - **项目展示**：后台新增、编辑、删除项目，修改链接、标签和状态。
 - **工程资源**：目录浏览、视频播放、GLB 模型预览与工程文件分享，支持公开/后台私有访问；本地视频按需上传，外链不转存。
 - **站点设置**：编辑站名、作者、介绍、首页文案、全站导航与页脚；统计数字自动生成。
@@ -33,6 +33,12 @@ pnpm typecheck   # 类型检查
 发布前运行 `pnpm check:release`，包含类型检查、构建、功能测试、独立生产包检查与依赖审计。
 
 资源目录在 `/resources`，录入入口在 `/admin/resources`；文章编辑器的「插入视频」支持 MP4/WebM 本地上传（单文件最多 200 MiB）以及 YouTube/哔哩哔哩链接。原博客主题不变，实验页面已移除。配置、权限与 Markdown 引用见 [媒体与工程资源](./docs/media-resources.md)；回归可运行 `pnpm test:resources` 和 `pnpm test:videos`。
+
+## 分享与订阅
+
+公开文章优先使用自选封面。无封面时，`/api/share/[slug]` 根据标题、站名、作者、发布日期和阅读时长生成 1200 × 630 PNG。首页和文章页提供 JSON-LD，站点地址从 `SITE_URL` 读取。分享图在独立进程生成，避免影响上传服务的 SVG 禁用规则。服务端使用 [Noto Sans SC](https://github.com/google/fonts/tree/main/ofl/notosanssc) 的 750 字重子集（GB 2312 常用汉字、拉丁字符和标点），许可见 [OFL.txt](./assets/share/OFL.txt)。字库以外的字符在分享图中显示为方框。
+
+`/feed.xml` 提供最近 20 篇公开文章的摘要和 HTML 全文。使用 unified、remark-parse、remark-rehype 和 rehype-stringify 在服务端将 Markdown 转为 HTML，复用 GFM 语法，跳过原始 HTML，资源块仅链接到公开详情页。
 
 ## 部署
 
@@ -57,7 +63,7 @@ app/
 ├── (site)/          # 前台：首页、文章页、归档、标签、搜索、关于
 ├── admin/           # 后台管理
 │   ├── (shell)/     # 带侧栏和底部导航的外壳
-│   └── posts/       # 编辑器（左编辑右预览，移动端切换标签）
+│   └── posts/       # 编辑器（可视化 / 源码、斜杠菜单、文章大纲）
 ├── login/           # 登录页
 ├── api/upload/      # 图片上传
 ├── api/resources/   # 资源元数据、授权访问与下载跳转
